@@ -6,9 +6,11 @@
 2. 用 GitHub Actions 云端编译出 HAP，并**签名**成华为手机可安装的包；
 3. 上游 `ruzhe85/MihonSY` 每次更新后，如何**自动出包**、哪些环节需要人工移植。
 
-> 环境说明：制作本仓库时使用的 GitHub 集成为只读（fork / 建仓 / push 均被拒绝 403），所以
-> **第 1 步的建仓与推送需要你执行一次**；之后的构建、签名、发布、上游同步都在 GitHub 云端自动完成，
+> 环境说明：制作本仓库时使用的 GitHub 集成为只读（fork / 建仓 / push 均被拒绝 403），所以  
+> **第 1 步的建仓与推送需要你执行一次**；之后的构建、签名、发布、上游同步都在 GitHub 云端自动完成，  
 > 不需要本机安装鸿蒙 SDK。下面的命令以 Windows + Git Bash 为例（PowerShell 用法相同）。
+
+
 
 ---
 
@@ -23,8 +25,8 @@
 - **不要**勾选 Add a README / .gitignore / license（必须为空仓库，否则首次 push 会冲突）
 - 点击 **Create repository**
 
-> 应用在手机桌面的名称仍是 `MihonSY`（`EntryAbility_label`）。如果想让桌面名字也变成
-> “MihonSY Harmony”，改 `harmony/entry/src/main/resources/base/element/string.json` 里的
+> 应用在手机桌面的名称仍是 `MihonSY`（`EntryAbility_label`）。如果想让桌面名字也变成  
+> “MihonSY Harmony”，改 `harmony/entry/src/main/resources/base/element/string.json` 里的  
 > `EntryAbility_label` 即可，bundleName `eu.kanade.mihonsy` 不要改（改了签名 Profile 会作废）。
 
 ### 1.2 本地改分支名并推送
@@ -36,8 +38,8 @@ git remote add origin https://github.com/<你的用户名>/MihonSY-harmony.git  
 git push -u origin main
 ```
 
-- 推送时 Git 会弹出浏览器登录（Git Credential Manager），或要求输入用户名 + Personal Access Token
-  （GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens，给本仓库
+- 推送时 Git 会弹出浏览器登录（Git Credential Manager），或要求输入用户名 + Personal Access Token  
+  （GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens，给本仓库  
   Contents: Read and write）。
 - 推送成功后打开仓库首页应能看到 `harmony/`、`tools/`、`.github/workflows/` 等目录。
 
@@ -56,7 +58,7 @@ gh repo create MihonSY-harmony --public --source . --remote origin --push
 仓库主页 → **Settings → Actions → General → Workflow permissions**：
 
 - 选 **Read and write permissions**（工作流需要向 main 提交版本号、创建 Release 和 issue）
-- 保存。两个工作流文件里已显式声明 `permissions:`，此处是双保险；若组织策略锁定了默认权限，
+- 保存。两个工作流文件里已显式声明 `permissions:`，此处是双保险；若组织策略锁定了默认权限，  
   需让管理员放行 `contents / issues / actions: write`。
 
 推送 `main` 后会自动触发第一次 **Build HAP**：
@@ -70,46 +72,46 @@ gh repo create MihonSY-harmony --public --source . --remote origin --push
 
 也可以 **Actions → Build HAP → Run workflow** 手动重跑（`release` 保持勾选即可更新 Release）。
 
-> 首次在云端编译时，如果 ArkTS 严格模式或 C++ 暴露了问题，日志会指出具体文件与行号；
+> 首次在云端编译时，如果 ArkTS 严格模式或 C++ 暴露了问题，日志会指出具体文件与行号；  
 > 修复后 push 到 `main` 即自动重编。本文末尾的「FAQ」列出常见失败点。
 
 ---
 
 ## 第 2 步：让 HAP 能装到华为手机（签名）
 
-**未签名 HAP 不能安装**，`hdc install` 会报 `install sign info inconsistent`（9568332）。
+**未签名 HAP 不能安装**，`hdc install` 会报 `install sign info inconsistent`（9568332）。  
 `Build HAP` 工作流在未配置 Secrets 时只产出未签名包。签名有两条路，按你的使用场景选：
 
-| 方案 | 适用场景 | 需要什么 | CI 自动出签名包 |
-| --- | --- | --- | --- |
-| **A. DevEco 自动签名** | 只装自己的一两台手机，最快 | 安装 DevEco Studio + 华为账号 + 数据线 | 否（本机出包） |
-| **B. AGC 材料 + GitHub Secrets** | 每次 CI 直接出可安装包，发给多台已登记设备 | 华为开发者账号、手动生成 `.p12/.cer/.p7b` | 是 |
-| **C. 发布证书上架** | 上架华为应用市场 / 长期分发 | 企业/开发者认证、发布证书 + 发布 Profile、`.app` 包 | 需额外 `assembleApp`（见文末） |
+| 方案                             | 适用场景                    | 需要什么                                | CI 自动出签名包              |
+| ------------------------------ | ----------------------- | ----------------------------------- | ---------------------- |
+| **A. DevEco 自动签名**             | 只装自己的一两台手机，最快           | 安装 DevEco Studio + 华为账号 + 数据线       | 否（本机出包）                |
+| **B. AGC 材料 + GitHub Secrets** | 每次 CI 直接出可安装包，发给多台已登记设备 | 华为开发者账号、手动生成 `.p12/.cer/.p7b`       | 是                      |
+| **C. 发布证书上架**                  | 上架华为应用市场 / 长期分发         | 企业/开发者认证、发布证书 + 发布 Profile、`.app` 包 | 需额外 `assembleApp`（见文末） |
 
 ### 方案 A：DevEco Studio 自动签名（个人自用最省事）
 
 1. 安装 **DevEco Studio 5.0+**（Windows 版，官网下载），首次启动登录华为账号。
 2. `File → Open` 选择本仓库的 `harmony/` 目录，等待同步完成。
-3. 手机开启开发者模式与 USB 调试并连接电脑：设置 → 关于本机 → 连续点击版本号 7 次 →
+3. 手机开启开发者模式与 USB 调试并连接电脑：设置 → 关于本机 → 连续点击版本号 7 次 →  
    系统和更新 → 开发人员选项 → USB 调试；连接后手机弹窗选「传输文件」并允许调试。
-4. `File → Project Structure → Project → Signing Configs` → 勾选
-   **Automatically generate signature** → 等待自动生成（会向华为申请调试证书与 Profile，并把当前设备
+4. `File → Project Structure → Project → Signing Configs` → 勾选  
+   **Automatically generate signature** → 等待自动生成（会向华为申请调试证书与 Profile，并把当前设备  
    UDID 写进 Profile）→ `OK`。
 5. `Build → Build Hap(s)/APP(s) → Build Hap(s)`（或直接点工具栏 Run ▶）。
 6. 产物在 `harmony/entry/build/default/outputs/default/` 下：
    - `entry-default-signed.hap`（已签名，可直接安装）
-   - 安装：`hdc install harmony/entry/build/default/outputs/default/entry-default-signed.hap`
-     （`hdc` 位于 `<DevEco 安装目录>/sdk/default/openharmony/toolchains/` 或
+   - 安装：`hdc install harmony/entry/build/default/outputs/default/entry-default-signed.hap`  
+     （`hdc` 位于 `<DevEco 安装目录>/sdk/default/openharmony/toolchains/` 或  
      `C:\Program Files\Huawei\DevEco Studio\sdk\default\openharmony\toolchains\`）
 
 注意：
 
-- 自动签名生成的是**调试**证书/Profile，只对已登记 UDID 的设备有效（最多 100 台），通常 90 天到期；
+- 自动签名生成的是**调试**证书/Profile，只对已登记 UDID 的设备有效（最多 100 台），通常 90 天到期；  
   到期后在 Signing Configs 里重新勾选自动签名或重新 Run 一次即可续期。
-- DevEco 会把签名配置写回 `harmony/build-profile.json5` 的 `signingConfigs`。**不要提交带签名配置的
-  `build-profile.json5`**（里面有本机路径、加密口令和设备信息），提交前执行
+- DevEco 会把签名配置写回 `harmony/build-profile.json5` 的 `signingConfigs`。**不要提交带签名配置的  
+  `build-profile.json5`**（里面有本机路径、加密口令和设备信息），提交前执行  
   `git checkout -- harmony/build-profile.json5` 还原。
-- 自动签名材料位于 `%USERPROFILE%\.ohos\config\`（`default_<工程>_<bundleName>_*.p12/.cer/.p7b`）。
+- 自动签名材料位于 `%USERPROFILE%\.ohos\config\`（`default_<工程>_<bundleName>_*.p12/.cer/.p7b`）。  
   如果你知道该 `.p12` 的密钥库口令和密钥别名，也可以直接把它们填进方案 B 的 Secrets，省去手动生成。
 
 ### 方案 B：AGC 签名材料 + GitHub Secrets（推荐，CI 每次自动出可安装包）
@@ -129,14 +131,14 @@ gh repo create MihonSY-harmony --public --source . --remote origin --push
 
 #### B2. 在 AppGallery Connect 创建应用、申请调试证书和 Profile
 
-1. 登录 [AppGallery Connect](https://developer.huawei.com/consumer/cn/service/josp/agc/index.html) →
-   **我的项目** → 新建项目 → **添加应用**：平台选 HarmonyOS（NEXT），包名填 `eu.kanade.mihonsy`
+1. 登录 [AppGallery Connect](https://developer.huawei.com/consumer/cn/service/josp/agc/index.html) →  
+   **我的项目** → 新建项目 → **添加应用**：平台选 HarmonyOS（NEXT），包名填 `eu.kanade.mihonsy`  
    （必须与 `harmony/AppScope/app.json5` 的 `bundleName` 一致）。
 2. **证书、APP ID 和 Profile → 证书** → 新增：
    - 类型选 **调试证书**（个人设备自用；上架才需要发布证书）
    - 上传 B1 的 `.csr` → 提交 → 下载得到 `mihonsy.cer`
 3. **设备** → 添加设备：
-   - 手机连电脑，执行 `hdc shell bm get --udid` 获取 UDID（`hdc` 在 DevEco 安装目录的
+   - 手机连电脑，执行 `hdc shell bm get --udid` 获取 UDID（`hdc` 在 DevEco 安装目录的  
      `sdk/default/openharmony/toolchains/` 下，或直接在 DevEco 底部 Terminal 里执行）
    - 把 UDID 填进 AGC → 保存
 4. **Profile** → 新增：
@@ -149,14 +151,14 @@ gh repo create MihonSY-harmony --public --source . --remote origin --push
 
 在仓库 **Settings → Secrets and variables → Actions → New repository secret** 添加 6 个：
 
-| Secret 名 | 内容 |
-| --- | --- |
-| `HAP_SIGN_P12_B64` | `mihonsy.p12` 的 base64 |
-| `HAP_SIGN_CER_B64` | `mihonsy.cer` 的 base64 |
-| `HAP_SIGN_P7B_B64` | `mihonsy-debug.p7b` 的 base64 |
-| `HAP_SIGN_STORE_PWD` | Keystore password（明文） |
-| `HAP_SIGN_KEY_PWD` | Key password（明文；未设则回退用 STORE_PWD） |
-| `HAP_SIGN_ALIAS` | 密钥别名，例如 `mihonsy` |
+| Secret 名             | 内容                                |
+| -------------------- | --------------------------------- |
+| `HAP_SIGN_P12_B64`   | `mihonsy.p12` 的 base64            |
+| `HAP_SIGN_CER_B64`   | `mihonsy.cer` 的 base64            |
+| `HAP_SIGN_P7B_B64`   | `mihonsy-debug.p7b` 的 base64      |
+| `HAP_SIGN_STORE_PWD` | Keystore password（明文）             |
+| `HAP_SIGN_KEY_PWD`   | Key password（明文；未设则回退用 STORE_PWD） |
+| `HAP_SIGN_ALIAS`     | 密钥别名，例如 `mihonsy`                 |
 
 生成 base64（Git Bash，**注意 `-w0` 不换行**）：
 
@@ -176,7 +178,7 @@ PowerShell：
 
 #### B4. 触发构建
 
-**Actions → Build HAP → Run workflow**（`release` 勾选）。完成后 Release 里会出现
+**Actions → Build HAP → Run workflow**（`release` 勾选）。完成后 Release 里会出现  
 `MihonSY-harmony-1.4.0-harmony.1-release-signed.hap`；也可以在该次运行的 Artifacts 里下载 `hap-dist`。
 
 安装到已登记 UDID 的设备：
@@ -188,20 +190,20 @@ hdc file send MihonSY-harmony-1.4.0-harmony.1-release-signed.hap data/local/tmp/
 hdc shell bm install -p data/local/tmp/app.hap
 ```
 
-> - 调试 Profile 只对登记过的 UDID 有效；换手机或 Profile 过期（通常 90 天）需重新在 AGC 更新
+> - 调试 Profile 只对登记过的 UDID 有效；换手机或 Profile 过期（通常 90 天）需重新在 AGC 更新  
 >   Profile 并替换 `HAP_SIGN_P7B_B64`。
 > - **发布证书 + 发布 Profile** 签出的包不能 `hdc install`（`signature verification failed due to
 >   not trusted app source`），它们用于上架 AppGallery；个人侧载请用调试材料。
-> - `mihonsy.p12 / .cer / .p7b` 与口令**不要提交到仓库**；`.gitignore` 已忽略常见的签名文件后缀，
+> - `mihonsy.p12 / .cer / .p7b` 与口令**不要提交到仓库**；`.gitignore` 已忽略常见的签名文件后缀，  
 >   但请自行确认 `git status` 干净。
 
 ### 方案 C：上架华为应用市场（可选）
 
 1. AGC 创建**发布证书**（3 年）与**发布 Profile**（选应用 + 发布证书，无需登记设备）。
-2. 用发布材料替换 Secrets 后，在 `harmony/` 下额外执行
-   `hvigorw assembleApp --mode project -p product=default -p buildMode=release --no-daemon`
+2. 用发布材料替换 Secrets 后，在 `harmony/` 下额外执行  
+   `hvigorw assembleApp --mode project -p product=default -p buildMode=release --no-daemon`  
    得到 `.app` 包（AGC 要求 `.app` 自带签名，用 `tools/sign_hap.sh` 把 in/out 换成 `.app` 即可）。
-3. 把 `.app` 上传 AGC 提交审核。本仓库的 CI 默认只构建 HAP；如需自动出 `.app`，把 `assembleApp`
+3. 把 `.app` 上传 AGC 提交审核。本仓库的 CI 默认只构建 HAP；如需自动出 `.app`，把 `assembleApp`  
    与签名步骤加进 `build.yml` 的 `build-hap` 任务即可。
 
 ---
@@ -231,12 +233,12 @@ Build HAP：单测 + 类型检查 → 云编译 → （有 Secrets 则）签名 
 所以上游发版后，**HAP 会自动产出**，你只需要做两件事：
 
 1. **看 issue / `docs/upstream-changes.md`**：确认本次上游改动里哪些需要真正移植。
-2. **在 ArkTS 里补上移植**：纯逻辑先写进 `harmony/entry/src/main/ets/core/*.ts` 并加
+2. **在 ArkTS 里补上移植**：纯逻辑先写进 `harmony/entry/src/main/ets/core/*.ts` 并加  
    `tools/tests/*.test.ts`，再改 `services/` 与 `.ets`；push 后 CI 自动重编发布。
 
-> 为什么语义移植不能全自动？上游是 Kotlin + Jetpack Compose，本仓库是 ArkTS + ArkUI，且鸿蒙端
-> 没有 ART/ncnn。脚本能自动完成的是“发现更新、对齐版本号、编译出包、发布、生成清单”；
-> 逻辑与界面需要按清单人工移植。`tools/upstream_map.json` 定义了上游路径 → 鸿蒙模块的映射，
+> 为什么语义移植不能全自动？上游是 Kotlin + Jetpack Compose，本仓库是 ArkTS + ArkUI，且鸿蒙端  
+> 没有 ART/ncnn。脚本能自动完成的是“发现更新、对齐版本号、编译出包、发布、生成清单”；  
+> 逻辑与界面需要按清单人工移植。`tools/upstream_map.json` 定义了上游路径 → 鸿蒙模块的映射，  
 > 新增模块时往里面加规则即可让清单更准确。
 
 **手动操作方式**：
@@ -244,7 +246,6 @@ Build HAP：单测 + 类型检查 → 云编译 → （有 Secrets 则）签名 
 - 立即检查并出包（不等定时）：Actions → **Upstream sync** → Run workflow（`dry_run` 不勾选）。
 - 只检查不改仓库：`dry_run` 勾选，或本地 `node tools/upstream_sync.mjs check`。
 - 本地模拟同步（需要能访问 GitHub API）：
-
   ```bash
   node tools/upstream_sync.mjs check    # 打印是否有更新；GITHUB_OUTPUT 存在时写 output
   node tools/upstream_sync.mjs apply    # 本地更新版本号/清单/锁文件（不提交）
@@ -252,13 +253,13 @@ Build HAP：单测 + 类型检查 → 云编译 → （有 Secrets 则）签名 
   git diff                              # 检查生成内容后自行提交
   ```
 
-**升级构建工具链**：默认使用鸿蒙 Command Line Tools `5.0.13.200`（对应 API 12/17 时代，JDK 17），
-由社区免登录镜像 `ErBWs/setup-ohos@v2` 提供。要换版本，在仓库
-**Settings → Secrets and variables → Actions → Variables** 新建 `OHOS_CLT_VERSION`
-（例如 `6.1.1.280` 或 `26.0.1.450`）；注意 `26.0.0+` 需要 JDK 21，同时把
+**升级构建工具链**：默认使用鸿蒙 Command Line Tools `5.0.13.200`（对应 API 12/17 时代，JDK 17），  
+由社区免登录镜像 `ErBWs/setup-ohos@v2` 提供。要换版本，在仓库  
+**Settings → Secrets and variables → Actions → Variables** 新建 `OHOS_CLT_VERSION`  
+（例如 `6.1.1.280` 或 `26.0.1.450`）；注意 `26.0.0+` 需要 JDK 21，同时把  
 `.github/workflows/build.yml` 里的 `java-version: '17'` 改成 `'21'`。
 
-**上游改了构建/SDK 要求**（如 `compatibleSdkVersion` 提升）：同步 issue 的「应用外壳 / 导航 / 构建配置」
+**上游改了构建/SDK 要求**（如 `compatibleSdkVersion` 提升）：同步 issue 的「应用外壳 / 导航 / 构建配置」  
 会提示，需要手动改 `harmony/build-profile.json5` 的 `compatibleSdkVersion` / `targetSdkVersion`。
 
 ---
@@ -267,8 +268,9 @@ Build HAP：单测 + 类型检查 → 云编译 → （有 Secrets 则）签名 
 
 ### DevEco Studio（推荐 Windows 用户）
 
-见第 2 步方案 A；`Build → Build Hap(s)` 即可，产物在
+见第 2 步方案 A；`Build → Build Hap(s)` 即可，产物在  
 `harmony/entry/build/default/outputs/default/`。
+
 
 ### 命令行（Windows 同样可用）
 
