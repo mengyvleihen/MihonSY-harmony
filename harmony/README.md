@@ -1,6 +1,6 @@
 # harmony/ — HarmonyOS NEXT 工程说明
 
-用 DevEco Studio 5.0+（API 12）打开本目录。bundleName `eu.kanade.mihonsy`，versionName `1.4.0-harmony.1`，versionCode `1140001`（均以 `upstream.lock.json` 为准，由 `tools/upstream_sync.mjs` 自动更新）。
+用 DevEco Studio 5.0+（API 12）打开本目录。bundleName `eu.kanade.mihonsy`，versionName `1.4.0-harmony.2`，versionCode `1140002`（均以 `upstream.lock.json` 为准，由 `tools/upstream_sync.mjs` 自动更新）。
 
 ## 模块与文件
 
@@ -54,7 +54,7 @@ entry/src/main/ets/
 
 ## 已知限制（首次真机编译时请留意）
 
-1. 本仓库在没有 DevEco Studio / hvigor 的环境中编写，`.ets` 与 `cpp/` 未经真实编译验证（服务层 `.ts` 已通过带 `@kit` 桩的 `tsc` 检查）；首次打开/云端构建请先看日志，按报错修正少量 ArkTS 严格模式问题（如 `@Builder` 回调参数、`onCreate` 中 `context` 类型）。
+1. `.ets` 与 `cpp/` 已在 GitHub Actions（Command Line Tools 5.0.13.200 + API 12）上零错误编译，产出 release HAP（含 `libs/arm64-v8a/libenhance.so` 与 `ets/modules.abc`）；首次云端构建修复的 4 处问题见 `docs/publish-and-build.md` 的 FAQ。本地 DevEco 打开时如遇签名/预览差异，以云端构建日志为准。
 2. `EntryAbility.onWindowStageCreate` 中数据库初始化是异步的，首屏若立即查询需要依赖 `Index.onPageShow` 重新加载（已这样处理）。
 3. 图片解码使用 `image.createImageSource(ArrayBuffer)`、`readPixelsToBuffer`、`createPixelMapSync`，需要 API 12 的 ImageKit；若 SDK 版本差异导致签名不同，按提示调整。
 4. WebDAV 密码保存在应用沙箱 Preferences 中（明文，仅本机可读）；生产使用建议改为 Asset Store Kit 或加密存储。

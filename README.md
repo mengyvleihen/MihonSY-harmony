@@ -1,7 +1,12 @@
 # MihonSY Harmony
 
-纯血鸿蒙（HarmonyOS NEXT / ArkTS + ArkUI）版本的 **MihonSY**（当前对应上游 MihonSY **1.4.0**，
-鸿蒙版本号 `1.4.0-harmony.1`，versionCode `1140001`）。
+纯血鸿蒙（HarmonyOS NEXT / ArkTS + ArkUI）版本的 **MihonSY**。当前对应上游 MihonSY **1.4.0**，
+鸿蒙版本号 `1.4.0-harmony.2`（versionCode `1140002`，以 `upstream.lock.json` 为准，随上游同步自动更新）。
+
+> **已发布**：<https://github.com/mengyvleihen/MihonSY-harmony> ·
+> **HAP 下载**：[Releases](https://github.com/mengyvleihen/MihonSY-harmony/releases)
+> 云端 CI 已实际编译通过（ArkTS + C++ NAPI 原生库），当前产出**未签名** HAP；
+> 按 [docs/publish-and-build.md](docs/publish-and-build.md) 第 2 步签名后即可安装到华为手机。
 
 本仓库目标是：在纯血鸿蒙设备上**原生**重建 MihonSY 的阅读与管理体验，并保留其对
 [keiyoushi/extensions](https://github.com/keiyoushi/extensions)（`repo/index.pb`）与
@@ -21,7 +26,7 @@
   build.yml                     单测 + 类型检查 + 云编译 HAP + 签名（可选 Secrets）+ GitHub Release
   upstream-sync.yml             每天检查上游 MihonSY → 自动 bump 版本、生成移植清单、开 issue、派发构建
 harmony/                         HarmonyOS 工程（用 DevEco Studio 打开此目录即可）
-  AppScope/app.json5             bundleName = eu.kanade.mihonsy, 1.4.0-harmony.1 (1140001)
+  AppScope/app.json5             bundleName = eu.kanade.mihonsy, 1.4.0-harmony.2 (1140002)
   entry/src/main/
     ets/entryability/            EntryAbility：初始化数据库/仓库/同步触发器
     ets/core/                    纯 TS 核心（不依赖 @kit，可在 Node 上直接单测）
@@ -71,11 +76,13 @@ cd tools/typecheck && npm ci && npm run check     # 服务层 .ts 静态检查�
 - 单测覆盖：真实 keiyoushi `index.pb`（1743 扩展）与 copymanga `index.min.json`（5 扩展）、
   HTML/CSS、规则引擎、增强策略、同步冲突规则、拷贝漫画映射、文本/备份、上游同步工具。
 
-### 2. 云端构建 HAP（推荐）
+### 2. 云端构建 HAP（已启用）
 
-推送到 GitHub 后自动触发 `Build HAP`，在 **Releases** 里下载 `MihonSY-harmony-<版本>-release-*.hap`；
+推送到 `main`（或 Actions → Build HAP → Run workflow）自动触发 `Build HAP`：
+单测 / 类型检查 / 版本校验 → Command Line Tools 云编译 → 产出 `MihonSY-harmony-<版本>-release-unsigned.hap`
+并发布到 **Releases**（实测首次约 3 分钟；SDK 缓存命中后约 1.5 分钟）。
 在仓库 Secrets 配置 `HAP_SIGN_*` 后会自动产出**已签名**、可直接 `hdc install` 的 HAP。
-完整步骤（建仓、推送、AGC 签名材料、安装）见 **[docs/publish-and-build.md](docs/publish-and-build.md)**。
+签名材料获取与安装步骤见 **[docs/publish-and-build.md](docs/publish-and-build.md)**。
 
 ### 3. 本地构建 HAP（DevEco Studio）
 
@@ -94,24 +101,21 @@ ohpm install --all
 hvigorw assembleHap --mode module -p product=default -p buildMode=release --no-daemon
 ```
 
-> 本仓库的开发环境中没有 DevEco Studio / hvigor / hdc，ArkTS 页面与 C++ 尚未经过真实编译验证
-> （纯 TS 核心有 Node 单测，服务层 `.ts` 通过带桩的 `tsc` 检查）；首次云端/IDE 构建如遇严格模式
-> 报错，按日志修正后重新运行工作流即可，常见问题见发布手册 FAQ。
+> 首次云端编译暴露的 4 处问题（`hvigorw -v` 工作目录、`NetImage` 的 `Length` 类型、`Index.tabIndex`
+> 与内置属性同名、NAPI 模块需以 `libenhance.so` + `Index.d.ts` 形式声明）均已修复；当前 ArkTS 与
+> `cpp/enhance.cpp` 在 CI 上零错误编译，本地 DevEco 为可选项。常见问题见发布手册 FAQ。
 
-### 4. 发布到 GitHub（需要你执行一次）
+### 4. 发布与上游自动同步（已上线并实测）
 
-制作本仓库时使用的 GitHub 集成是只读的，**无法代替你在 GitHub 上创建仓库或 push**。手动步骤：
+仓库已发布在 <https://github.com/mengyvleihen/MihonSY-harmony>，当前 `1.4.0-harmony.2` 由同步工作流自动产出。
+`Upstream sync` 每天北京时间 06:17 检查 `ruzhe85/MihonSY`，发现新版本或新提交时自动：
+更新版本号（`X.Y.Z-harmony.N`，同版本新提交则 `N+1`）→ 生成 `docs/upstream-changes.md` 新一节 →
+跑单测 → 提交 `main` → 开/更新 `upstream-sync` issue（按领域列出待移植清单）→ 派发 Build HAP 出新包。
 
-```bash
-# 先在网页 https://github.com/new 创建空仓库 MihonSY-harmony（不要勾 README/license）
-cd /c/ai/WorkBuddy/MihonSY_harmony
-git branch -M main
-git remote add origin https://github.com/<你的用户名>/MihonSY-harmony.git
-git push -u origin main
-```
-
-之后每次上游 MihonSY 更新，`Upstream sync` 工作流会自动同步版本号与清单并派发编译出包；
-语义移植在对应 issue 里按清单人工完成。详见 [docs/publish-and-build.md](docs/publish-and-build.md)。
+2026-12-23 已用“同版本新提交”场景做过端到端自检：同步机器人自动提交 `1.4.0-harmony.2`、
+创建 issue #1 并派发构建，约 1.5 分钟后 Release `v1.4.0-harmony.2` 出炉。
+**出包全自动；Kotlin→ArkTS 的语义移植仍需按 issue 清单人工完成**（映射表 `tools/upstream_map.json` 可扩充）。
+详见 [docs/publish-and-build.md](docs/publish-and-build.md)。
 
 ## 功能与兼容性
 

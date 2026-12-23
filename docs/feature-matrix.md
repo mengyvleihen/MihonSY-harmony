@@ -108,10 +108,10 @@
 
 | 能力 | 状态 | 说明 |
 | --- | --- | --- |
-| GitHub Actions 云编译 HAP | ✅（未在本环境实跑） | `.github/workflows/build.yml`：单测/类型检查 → CLT 编译 → 收集产物 → 可选签名 → Release |
-| HAP 签名脚本 | ✅（未在本环境实跑） | `tools/sign_hap.sh` + 6 个 `HAP_SIGN_*` Secrets；`hap-sign-tool.jar sign-app` |
-| 上游版本自动跟踪 | ✅（未在本环境实跑） | `.github/workflows/upstream-sync.yml` + `tools/upstream_sync.mjs`；每日 06:17（北京时间）检查，自动 bump `X.Y.Z-harmony.N` |
+| GitHub Actions 云编译 HAP | ✅（已实跑，2026-12-23） | `.github/workflows/build.yml`：单测/类型检查 → CLT 编译 → 收集产物 → 可选签名 → Release；已产出 `v1.4.0-harmony.1`、`v1.4.0-harmony.2` |
+| HAP 签名脚本 | 🟡（脚本就绪，未用真实 AGC 材料实跑） | `tools/sign_hap.sh` + 6 个 `HAP_SIGN_*` Secrets；`hap-sign-tool.jar sign-app`；需华为开发者账号材料 |
+| 上游版本自动跟踪 | ✅（已端到端实跑，2026-12-23） | `.github/workflows/upstream-sync.yml` + `tools/upstream_sync.mjs`；每日 06:17（北京时间）检查，自动 bump `X.Y.Z-harmony.N`；已实测自动提交 `1.4.0-harmony.2`、issue #1 与自动派发构建 |
 | 移植清单自动生成 | ✅ | `tools/upstream_map.json` 把上游改动路径映射到鸿蒙模块；输出 `docs/upstream-changes.md`、`tmp/porting_issue.md` 与 issue |
-| 上游更新自动出包 | ✅（受 GITHUB_TOKEN 限制已显式派发） | sync 推送后 `gh workflow run build.yml`，产出并更新 Release `v<版本>` |
+| 上游更新自动出包 | ✅（已实跑） | sync 推送后 `gh workflow run build.yml`（因 GITHUB_TOKEN 推送不触发 push 工作流），产出并更新 Release `v<版本>`；实测派发后约 1.5 分钟出包 |
 | 语义自动移植（Kotlin→ArkTS） | ❌ | 人工按 issue 清单完成；纯逻辑先写 `core/*.ts` + 单测 |
 | 上架用 `.app` 包 | 🟡 | 文档给出 `assembleApp` 思路，CI 默认只构建 HAP |

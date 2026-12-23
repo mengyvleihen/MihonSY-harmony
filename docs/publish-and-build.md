@@ -6,9 +6,11 @@
 2. 用 GitHub Actions 云端编译出 HAP，并**签名**成华为手机可安装的包；
 3. 上游 `ruzhe85/MihonSY` 每次更新后，如何**自动出包**、哪些环节需要人工移植。
 
-> 环境说明：制作本仓库时使用的 GitHub 集成为只读（fork / 建仓 / push 均被拒绝 403），所以  
-> **第 1 步的建仓与推送需要你执行一次**；之后的构建、签名、发布、上游同步都在 GitHub 云端自动完成，  
-> 不需要本机安装鸿蒙 SDK。下面的命令以 Windows + Git Bash 为例（PowerShell 用法相同）。
+> 当前状态（2026-12-23）：**第 1 步已完成**，仓库已发布在
+> <https://github.com/mengyvleihen/MihonSY-harmony>；Build HAP 已实跑成功并产出
+> `v1.4.0-harmony.1` / `v1.4.0-harmony.2` 两个未签名 Release；Upstream sync 已端到端验证
+> （自动提交、issue #1、自动派发构建出新包）。**你现在只需做第 2 步（签名）** 才能把 HAP 装到手机；
+> 第 1 步保留作为复现或迁移到其它账号的参考。下面的命令以 Windows + Git Bash 为例（PowerShell 用法相同）。
 
 
 
@@ -320,4 +322,9 @@ Build HAP：单测 + 类型检查 → 云编译 → （有 Secrets 则）签名 
 | DevEco 打开后 `build-profile.json5` 多了签名块 | 提交前 `git checkout -- harmony/build-profile.json5`；不要把它推上 GitHub |
 | 上游同步 workflow 提交失败 (403) | Settings → Actions → General → Workflow permissions 改为 Read and write；或组织策略禁止了 GITHUB_TOKEN 写权限，需要改用 Personal Access Token（在 workflow 的 checkout 与 push 处引用） |
 | `gh workflow run` 报没有权限 | 若使用 PAT 触发，需要 `workflow` scope；默认 `GITHUB_TOKEN` 已通过 `actions: write` 授权 |
+| `hvigorw -v` 报 `Hvigor config file .../hvigor/hvigor-config.json5 does not exist` | `hvigorw` 必须在 `harmony/` 目录下执行（`hvigor/hvigor-config.json5` 在工程根）；工作流已用 `working-directory: harmony` 修正 |
+| `Failed to resolve OhmUrl` / `Failed to get a resolved OhmUrl for ".../types/libenhance/index.d.ts"` | NAPI 本地依赖的规范写法：目录内声明文件必须叫 `Index.d.ts`，`oh-package.json5` 的 `name` 为 `libenhance.so`、`types` 指向 `./Index.d.ts`，`entry/oh-package.json5` 的依赖键与 `import` 都写 `libenhance.so` |
+| `Type 'number' is not assignable to type 'string'`（`NetImage` 的 `imgWidth/imgHeight`） | 组件属性用 `Length`（`string \| number`）而不是 `string`；已修复 |
+| `Property 'tabIndex' in type 'Index' is not assignable to the same property in base type 'CustomComponent'` | 自定义状态变量别用内置组件属性名（`tabIndex`/`width`/`height` 等），改名如 `tabIdx`；已修复 |
+| 上游同版本新提交时 `apply` 报 `oh-package.json5 中没有找到 version 字段` | 版本号替换改为“先按输入文本判断字段存在、再替换”，同值替换视为无操作；已修复并补单测 |
 | 想要桌面名称显示 “MihonSY Harmony” | 改 `harmony/entry/src/main/resources/base/element/string.json` 的 `EntryAbility_label`，不要改 `bundleName` |
