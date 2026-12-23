@@ -618,7 +618,7 @@ function cmdNotes() {
   lines.push('');
   lines.push(`- 对应上游：\`${lock.upstream.repo}\` v${lock.upstream.versionName}（versionCode ${lock.upstream.versionCode}，提交 \`${String(lock.upstream.commit).slice(0, 10)}\`）`);
   lines.push(`- 鸿蒙 versionCode：${lock.harmony.versionCode}；目标架构：arm64-v8a；bundleName：\`${bundleName}\``);
-  lines.push(`- 系统要求：HarmonyOS 7.0（API 26）及以上；兼容 HarmonyOS 5.0（API 12）及以上（release build，target API 26）`);
+  lines.push(`- 系统兼容：最低 HarmonyOS 5.0（API 12）；使用 HarmonyOS 7.0（API 26）SDK 编译，target API 26（release build）`);
   lines.push(`- 图标已换回上游 MihonSY 原版图标（\`app/src/main/ic_launcher-web.png\`）`);
   lines.push(`- 安装包：${signed ? `**已签名**（\`${hapName}\`），可直接用 hdc 安装到签名 Profile 包含的设备` : `本次仅产出**未签名** HAP（仓库未配置签名 Secrets），需要按 docs/publish-and-build.md 签名后再安装`}`);
   lines.push('');
