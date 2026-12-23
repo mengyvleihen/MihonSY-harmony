@@ -610,20 +610,31 @@ function cmdNotes() {
     }
   }
   const signed = argValue('--signed') === 'true';
+  const appText = readText(join(ROOT, APP_JSON5));
+  const bundleName = (/"bundleName"\s*:\s*"([^"]+)"/.exec(appText) || [])[1] || 'eu.kanade.mihonsy.harmony';
+  const hapName = `MihonSY-harmony-${lock.harmony.versionName}-release-${signed ? 'signed' : 'unsigned'}.hap`;
   const lines = [];
   lines.push(`# MihonSY Harmony ${lock.harmony.versionName}`);
   lines.push('');
   lines.push(`- 对应上游：\`${lock.upstream.repo}\` v${lock.upstream.versionName}（versionCode ${lock.upstream.versionCode}，提交 \`${String(lock.upstream.commit).slice(0, 10)}\`）`);
-  lines.push(`- 鸿蒙 versionCode：${lock.harmony.versionCode}；目标架构：arm64-v8a；bundleName：\`eu.kanade.mihonsy\``);
-  lines.push(`- 安装包：${signed ? '**已签名**（`*-signed.hap`），可直接用 hdc 安装到签名 Profile 包含的设备' : '本次仅产出**未签名** HAP（仓库未配置签名 Secrets），需要按 docs/publish-and-build.md 签名后再安装'}`);
+  lines.push(`- 鸿蒙 versionCode：${lock.harmony.versionCode}；目标架构：arm64-v8a；bundleName：\`${bundleName}\``);
+  lines.push(`- 系统要求：HarmonyOS 7.0（API 26）及以上；兼容 HarmonyOS 5.0（API 12）及以上（release build，target API 26）`);
+  lines.push(`- 图标已换回上游 MihonSY 原版图标（\`app/src/main/ic_launcher-web.png\`）`);
+  lines.push(`- 安装包：${signed ? `**已签名**（\`${hapName}\`），可直接用 hdc 安装到签名 Profile 包含的设备` : `本次仅产出**未签名** HAP（仓库未配置签名 Secrets），需要按 docs/publish-and-build.md 签名后再安装`}`);
   lines.push('');
   lines.push('## 安装');
   lines.push('');
   lines.push('```bash');
-  lines.push('hdc install MihonSY-harmony-' + lock.harmony.versionName + '-release-signed.hap');
+  if (signed) {
+    lines.push(`hdc install -r ${hapName}`);
+  } else {
+    lines.push('# 先在 DevEco Studio 26 中启用自动签名后 Build，或按 docs/publish-and-build.md 签名，再安装：');
+    lines.push(`hdc install -r MihonSY-harmony-${lock.harmony.versionName}-release-signed.hap`);
+  }
   lines.push('```');
   lines.push('');
-  lines.push('或把 HAP 传到手机后使用“文件管理”打开安装（需签名有效）。');
+  lines.push('> 若设备上已有旧的 `eu.kanade.mihonsy`（Android 版 / 旧鸿蒙版），本版已改用独立包名 `' + bundleName + '`，可与之共存，无需卸载旧应用。');
+  lines.push('> 本版 HAP 为纯 ArkTS 原生移植，不含 Android 运行时与 APK 扩展，因此体积（约 2 MB）远小于上游 Android APK（约 78 MB），属正常现象。');
   lines.push('');
   if (latest) {
     lines.push('## 本次同步说明');

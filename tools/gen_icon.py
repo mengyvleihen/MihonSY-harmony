@@ -1,37 +1,59 @@
-"""Generates the HarmonyOS app icon (216x216 PNG) without external assets."""
-from PIL import Image, ImageDraw
+"""Builds the HarmonyOS app icon (216x216, opaque square) from the upstream MihonSY icon.
+
+Source: ruzhe85/MihonSY app/src/main/ic_launcher-web.png (512x512 RGBA, stored verbatim
+as tools/assets/mihon_sy_icon_512.png). Upstream ships a circular icon with transparent
+corners; HarmonyOS expects a square, full-bleed 216x216 PNG. We keep the original artwork
+untouched and extend its rim colours radially into the transparent corners so the system
+mask produces the same round look as the Android launcher icon.
+
+Usage: python tools/gen_icon.py
+"""
+from PIL import Image
+import math
 import os
 
-S = 432  # supersampled
-img = Image.new('RGBA', (S, S), (0, 0, 0, 0))
-d = ImageDraw.Draw(img)
-# rounded background with vertical gradient
-bg = Image.new('RGBA', (S, S), (0, 0, 0, 0))
-bd = ImageDraw.Draw(bg)
-for y in range(S):
-    t = y / (S - 1)
-    r = int(18 + (58 - 18) * t)
-    g = int(150 + (92 - 150) * t)
-    b = int(136 + (190 - 136) * t)
-    bd.line([(0, y), (S, y)], fill=(r, g, b, 255))
-mask = Image.new('L', (S, S), 0)
-ImageDraw.Draw(mask).rounded_rectangle([12, 12, S - 12, S - 12], radius=96, fill=255)
-img.paste(bg, (0, 0), mask)
-d = ImageDraw.Draw(img)
-# open book glyph
-white = (255, 255, 255, 245)
-d.rounded_rectangle([96, 118, 206, 318], radius=14, fill=white)
-d.rounded_rectangle([226, 118, 336, 318], radius=14, fill=white)
-d.polygon([(206, 140), (226, 140), (226, 318), (206, 318)], fill=(18, 120, 120, 255))
-for i in range(4):
-    y = 160 + i * 34
-    d.rounded_rectangle([116, y, 186, y + 10], radius=5, fill=(58, 92, 190, 255))
-    d.rounded_rectangle([246, y, 316, y + 10], radius=5, fill=(58, 92, 190, 255))
-# bookmark ribbon
-d.polygon([(292, 250), (322, 250), (322, 330), (307, 312), (292, 330)], fill=(240, 96, 96, 255))
-img = img.resize((216, 216), Image.LANCZOS)
-out = os.path.join(os.path.dirname(__file__), '..', 'harmony', 'AppScope', 'resources', 'base', 'media', 'app_icon.png')
-img.save(out)
-out2 = os.path.join(os.path.dirname(__file__), '..', 'harmony', 'entry', 'src', 'main', 'resources', 'base', 'media', 'app_icon.png')
-img.save(out2)
-print('icon written', out, out2)
+HERE = os.path.dirname(os.path.abspath(__file__))
+SRC = os.path.join(HERE, 'assets', 'mihon_sy_icon_512.png')
+OUTS = [
+    os.path.join(HERE, '..', 'harmony', 'AppScope', 'resources', 'base', 'media', 'app_icon.png'),
+    os.path.join(HERE, '..', 'harmony', 'entry', 'src', 'main', 'resources', 'base', 'media', 'app_icon.png'),
+]
+TARGET = 216
+
+src = Image.open(SRC).convert('RGBA')
+w, h = src.size
+px = src.load()
+cx, cy = (w - 1) / 2.0, (h - 1) / 2.0
+# Radius at which the circular artwork is fully opaque (leave a small safety margin).
+opaque_r = min(w, h) / 2.0 - 5.0
+
+out = Image.new('RGBA', (w, h))
+op = out.load()
+for y in range(h):
+    dy = y - cy
+    for x in range(w):
+        dx = x - cx
+        r = math.hypot(dx, dy)
+        r_src, g_src, b_src, a_src = px[x, y]
+        if a_src == 255:
+            op[x, y] = (r_src, g_src, b_src, 255)
+            continue
+        # Extend rim colour along the ray from the centre into transparent corners.
+        scale = (opaque_r / r) if r > 0 else 0.0
+        sx = int(round(cx + dx * scale))
+        sy = int(round(cy + dy * scale))
+        sx = max(0, min(w - 1, sx))
+        sy = max(0, min(h - 1, sy))
+        er, eg, eb, ea = px[sx, sy]
+        # Blend antialiased original edge pixels over the extension.
+        af = a_src / 255.0
+        rr = int(round(r_src * af + er * (1 - af)))
+        gg = int(round(g_src * af + eg * (1 - af)))
+        bb = int(round(b_src * af + eb * (1 - af)))
+        op[x, y] = (rr, gg, bb, 255)
+
+icon = out.resize((TARGET, TARGET), Image.LANCZOS).convert('RGB')
+for dest in OUTS:
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    icon.save(dest, optimize=True)
+    print('icon written', os.path.normpath(dest), icon.size, os.path.getsize(dest), 'bytes')
