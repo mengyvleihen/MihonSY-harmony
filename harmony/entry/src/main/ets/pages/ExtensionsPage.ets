@@ -2,11 +2,14 @@ import { promptAction } from '@kit.ArkUI';
 import * as db from '../services/db';
 import {
   ExtensionWithState,
+  addRepo,
   listAllExtensions,
+  listAvailableSources,
   refreshRepo,
+  removeRepo,
   installExtension,
   uninstallExtension,
-  listAvailableSources,
+  listReposWithCount,
   AvailableSource,
 } from '../services/repo_service';
 import { runtimeLabel } from '../services/source_service';
@@ -15,10 +18,12 @@ import { NetImage } from '../components/NetImage';
 import { back, pushBrowse } from '../components/nav';
 import { NSFW_NSFW, NSFW_SAFE } from '../core/models';
 
+const LANG_KEYS: string[] = ['all', 'zh', 'en', 'ja', 'ko', 'other'];
+
 @Entry
 @Component
 struct ExtensionsPage {
-  @State repoLines: string[] = [];
+  @State repos: db.RepoWithCount[] = [];
   @State all: ExtensionWithState[] = [];
   @State shown: ExtensionWithState[] = [];
   @State sources: AvailableSource[] = [];
@@ -27,7 +32,8 @@ struct ExtensionsPage {
   @State busy: string = '';
   @State message: string = '';
   @State installedOnly: boolean = false;
-  langKeys: string[] = ['all', 'zh', 'en', 'ja', 'ko', 'other'];
+  @State newRepoUrl: string = '';
+  @State newRepoName: string = '';
 
   aboutToAppear(): void {
     this.contentPref = getContentPref();
@@ -36,14 +42,7 @@ struct ExtensionsPage {
 
   async reload(): Promise<void> {
     try {
-      const repos = await db.listRepos();
-      const lines: string[] = [];
-      for (let i = 0; i < repos.length; i++) {
-        const r = repos[i];
-        const count = (await db.loadCachedExtensions(r.url)).length;
-        lines.push(r.name + ' · ' + String(count) + ' 个扩展' + (r.updatedAt > 0 ? '' : '（尚未刷新）'));
-      }
-      this.repoLines = lines;
+      this.repos = await listReposWithCount();
       this.all = await listAllExtensions();
       this.sources = await listAvailableSources();
       this.applyFilter();
@@ -54,7 +53,7 @@ struct ExtensionsPage {
   }
 
   private applyFilter(): void {
-    const lang = this.langKeys[this.langIdx];
+    const lang = LANG_KEYS[this.langIdx];
     const out: ExtensionWithState[] = [];
     for (let i = 0; i < this.all.length; i++) {
       const e = this.all[i];
@@ -78,11 +77,63 @@ struct ExtensionsPage {
     this.shown = out;
   }
 
+  private async addNewRepo(): Promise<void> {
+    if (this.busy !== '') {
+      return;
+    }
+    const url = this.newRepoUrl.trim();
+    if (url === '') {
+      promptAction.showToast({ message: '请先粘贴仓库索引地址' });
+      return;
+    }
+    this.busy = '正在获取仓库索引…';
+    try {
+      const idx = await addRepo(url, this.newRepoName.trim());
+      this.busy = '';
+      this.newRepoUrl = '';
+      this.newRepoName = '';
+      promptAction.showToast({ message: '已添加仓库：' + String(idx.extensions.length) + ' 个扩展' });
+      this.reload();
+    } catch (e) {
+      this.busy = '';
+      promptAction.showToast({ message: '添加失败：' + (e as Error).message });
+    }
+  }
+
+  private async refreshOne(r: db.RepoWithCount): Promise<void> {
+    if (this.busy !== '') {
+      return;
+    }
+    this.busy = '正在刷新 ' + r.name + '…';
+    try {
+      const idx = await refreshRepo(r.url, r.name);
+      this.busy = '';
+      promptAction.showToast({ message: r.name + '：' + String(idx.extensions.length) + ' 个扩展' });
+      this.reload();
+    } catch (e) {
+      this.busy = '';
+      promptAction.showToast({ message: r.name + ' 刷新失败：' + (e as Error).message });
+    }
+  }
+
+  private async removeOne(r: db.RepoWithCount): Promise<void> {
+    if (this.busy !== '') {
+      return;
+    }
+    try {
+      await removeRepo(r.url);
+      promptAction.showToast({ message: '已移除仓库 ' + r.name });
+      this.reload();
+    } catch (e) {
+      promptAction.showToast({ message: '移除失败：' + (e as Error).message });
+    }
+  }
+
   private async refreshAll(): Promise<void> {
     if (this.busy !== '') {
       return;
     }
-    const repos = await db.listRepos();
+    const repos = this.repos.slice();
     for (let i = 0; i < repos.length; i++) {
       this.busy = '正在刷新 ' + repos[i].name + ' 的索引…';
       try {
@@ -124,7 +175,7 @@ struct ExtensionsPage {
   }
 
   private cycleLang(): void {
-    this.langIdx = (this.langIdx + 1) % this.langKeys.length;
+    this.langIdx = (this.langIdx + 1) % LANG_KEYS.length;
     this.applyFilter();
   }
 
@@ -163,21 +214,107 @@ struct ExtensionsPage {
   @Builder
   repoBlock() {
     Column() {
-      ForEach(this.repoLines, (line: string, idx: number) => {
-        Text(line)
-          .fontSize(12)
-          .fontColor('#555555')
-          .width('100%')
-          .padding({ top: 3, bottom: 3 })
-      }, (line: string, idx: number) => String(idx) + line)
-      Text('内置仓库：Keiyoushi（index.pb，gzip+protobuf）与 copymanga-copy20（index.min.json）。')
+      Text('自定义仓库')
+        .fontSize(14)
+        .fontWeight(FontWeight.Medium)
+        .fontColor('#1A1A1A')
+        .width('100%')
+      Text('应用不内置、不推荐任何扩展仓库链接。粘贴仓库索引地址即可添加：支持 gzip+protobuf 的 index.pb，也支持经典 JSON 格式的 index.min.json。')
         .fontSize(11)
         .fontColor('#999999')
         .width('100%')
-        .margin({ top: 4 })
+        .margin({ top: 4, bottom: 6 })
+
+      TextInput({ placeholder: '仓库索引地址（https://…/repo/index.min.json 或 index.pb）', text: this.newRepoUrl })
+        .fontSize(12)
+        .height(38)
+        .backgroundColor('#F5F5F5')
+        .borderRadius(8)
+        .width('100%')
+        .onChange((v: string) => {
+          this.newRepoUrl = v;
+        })
+      TextInput({ placeholder: '仓库名称（可选，留空自动生成）', text: this.newRepoName })
+        .fontSize(12)
+        .height(38)
+        .backgroundColor('#F5F5F5')
+        .borderRadius(8)
+        .width('100%')
+        .margin({ top: 6 })
+        .onChange((v: string) => {
+          this.newRepoName = v;
+        })
+      Button(this.busy !== '' ? this.busy : '添加并刷新仓库')
+        .fontSize(13)
+        .height(36)
+        .backgroundColor('#E5484D')
+        .enabled(this.busy === '')
+        .margin({ top: 8 })
+        .onClick(() => {
+          this.addNewRepo();
+        })
+
+      if (this.repos.length === 0) {
+        Text('尚未添加任何仓库。添加后即可在下方浏览、安装扩展来源。')
+          .fontSize(12)
+          .fontColor('#888888')
+          .width('100%')
+          .margin({ top: 10, bottom: 4 })
+      }
+
+      ForEach(this.repos, (r: db.RepoWithCount) => {
+        Column() {
+          Row() {
+            Column() {
+              Text(r.name)
+                .fontSize(13)
+                .fontWeight(FontWeight.Medium)
+                .fontColor('#1A1A1A')
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
+              Text(r.url)
+                .fontSize(10)
+                .fontColor('#888888')
+                .maxLines(2)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
+              Text(String(r.count) + ' 个扩展' + (r.updatedAt > 0 ? ' · 已缓存索引' : ' · 尚未刷新'))
+                .fontSize(10)
+                .fontColor('#AAAAAA')
+                .margin({ top: 2 })
+            }
+            .alignItems(HorizontalAlign.Start)
+            .layoutWeight(1)
+
+            Text('刷新')
+              .fontSize(12)
+              .fontColor('#E5484D')
+              .padding({ left: 8, right: 8, top: 6, bottom: 6 })
+              .onClick(() => {
+                this.refreshOne(r);
+              })
+            Text('移除')
+              .fontSize(12)
+              .fontColor('#888888')
+              .padding({ left: 8, right: 4, top: 6, bottom: 6 })
+              .onClick(() => {
+                this.removeOne(r);
+              })
+          }
+          .width('100%')
+          .padding({ top: 8, bottom: 8 })
+        }
+        .width('100%')
+        .border({ width: { bottom: 1 }, color: '#F0F0F0' })
+      }, (r: db.RepoWithCount) => r.url + String(r.count) + String(r.updatedAt))
+
+      Text('免责声明：仓库与扩展由第三方提供，应用仅按用户填写的地址下载索引，不托管、不分发任何扩展或漫画内容；请确保所添加来源符合当地法律法规。')
+        .fontSize(10)
+        .fontColor('#AAAAAA')
+        .width('100%')
+        .margin({ top: 8 })
     }
     .width('100%')
-    .padding({ left: 16, right: 16, top: 4, bottom: 8 })
+    .padding({ left: 16, right: 16, top: 4, bottom: 10 })
   }
 
   @Builder
@@ -185,7 +322,7 @@ struct ExtensionsPage {
     Column() {
       Scroll() {
         Row() {
-          Text('语言：' + (this.langKeys[this.langIdx] === 'all' ? '全部' : this.langKeys[this.langIdx] === 'other' ? '其他' : this.langKeys[this.langIdx]))
+          Text('语言：' + (LANG_KEYS[this.langIdx] === 'all' ? '全部' : LANG_KEYS[this.langIdx] === 'other' ? '其他' : LANG_KEYS[this.langIdx]))
             .fontSize(12)
             .fontColor('#555555')
             .backgroundColor('#F0F0F0')

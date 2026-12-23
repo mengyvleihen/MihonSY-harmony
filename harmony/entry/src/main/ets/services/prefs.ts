@@ -57,7 +57,28 @@ export const KEY = {
   historyClearedAt: 'history_cleared_at',
   syncDeviceId: 'sync_device_id',
   libraryUpdateAt: 'library_update_at',
+  onlyDownloaded: 'only_downloaded',
+  incognito: 'incognito_mode',
+  smartGrip: 'smart_grip',
+  publicDownloadDir: 'public_download_dir',
+  downloadsExported: 'downloads_exported',
+  downloadQueue: 'download_queue',
 };
+
+/** Reading history is skipped while incognito mode is on. */
+export function isIncognito(): boolean {
+  return getBool(KEY.incognito, false);
+}
+
+/** Library shows only entries with offline-downloaded chapters. */
+export function onlyDownloaded(): boolean {
+  return getBool(KEY.onlyDownloaded, false);
+}
+
+/** Floating dock follows the holding hand via 智感握姿 (enabled by default). */
+export function smartGripEnabled(): boolean {
+  return getBool(KEY.smartGrip, true);
+}
 
 export function getString(key: string, def: string): string {
   const v = store().getSync(key, def);

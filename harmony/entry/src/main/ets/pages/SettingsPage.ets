@@ -14,6 +14,7 @@ import {
   setCopyResolution,
 } from '../services/prefs';
 import { backupDir, createBackupFile, createLibraryCsvFile, readBackupFile, restoreBackup } from '../services/backup_service';
+import { publicDirCached, resetPublicDir, testPublicDir } from '../services/public_storage';
 import { COPY_RESOLUTION_OPTIONS, COPY_LATEST_UPDATE, COPY_LATEST_NEW_BOOKS } from '../sources/copymanga';
 import { back } from '../components/nav';
 import { APP_VERSION_CODE, APP_VERSION_NAME, UPSTREAM_VERSION_NAME } from '../core/version';
@@ -29,6 +30,8 @@ struct SettingsPage {
   @State latestMode: string = COPY_LATEST_UPDATE;
   @State files: string[] = [];
   @State message: string = '';
+  @State smartGrip: boolean = true;
+  @State downloadDir: string = '';
 
   aboutToAppear(): void {
     this.contentPref = getContentPref();
@@ -37,7 +40,21 @@ struct SettingsPage {
     this.webDomain = getCopyWebDomain();
     this.resolution = getCopyResolution();
     this.latestMode = getString(KEY.copyLatestMode, COPY_LATEST_UPDATE);
+    this.smartGrip = getBool(KEY.smartGrip, true);
+    this.downloadDir = publicDirCached();
     this.reloadFiles();
+  }
+
+  private async testDownloadDir(): Promise<void> {
+    this.message = await testPublicDir();
+    this.downloadDir = publicDirCached();
+    promptAction.showToast({ message: '已测试系统「下载」文件夹写入' });
+  }
+
+  private reauthorizeDownloadDir(): void {
+    resetPublicDir();
+    this.downloadDir = '';
+    this.testDownloadDir();
   }
 
   private reloadFiles(): void {
@@ -64,10 +81,15 @@ struct SettingsPage {
 
   private async doBackup(): Promise<void> {
     try {
-      const path = await createBackupFile(new Date().getTime());
-      this.message = '备份成功：' + path;
+      const r = await createBackupFile(new Date().getTime());
+      if (r.downloadPath !== '') {
+        this.message = '备份已保存到系统「下载」文件夹：' + r.downloadPath;
+      } else {
+        this.message = '备份已生成应用内副本：' + r.sandboxPath + '（导出到下载文件夹失败：' + r.downloadError + '）';
+      }
+      this.downloadDir = publicDirCached();
       this.reloadFiles();
-      promptAction.showToast({ message: '备份文件已生成' });
+      promptAction.showToast({ message: r.downloadPath !== '' ? '备份已保存到系统下载文件夹' : '备份已生成（未导出）' });
     } catch (e) {
       this.message = '备份失败：' + (e as Error).message;
     }
@@ -75,9 +97,15 @@ struct SettingsPage {
 
   private async doCsv(): Promise<void> {
     try {
-      const path = await createLibraryCsvFile(new Date().getTime());
-      this.message = 'CSV 已导出：' + path;
+      const r = await createLibraryCsvFile(new Date().getTime());
+      if (r.downloadPath !== '') {
+        this.message = 'CSV 已导出到系统「下载」文件夹：' + r.downloadPath;
+      } else {
+        this.message = 'CSV 已生成应用内副本：' + r.sandboxPath + '（导出失败：' + r.downloadError + '）';
+      }
+      this.downloadDir = publicDirCached();
       this.reloadFiles();
+      promptAction.showToast({ message: r.downloadPath !== '' ? 'CSV 已导出到系统下载文件夹' : 'CSV 已生成（未导出）' });
     } catch (e) {
       this.message = '导出失败：' + (e as Error).message;
     }
@@ -173,7 +201,55 @@ struct SettingsPage {
           .width('100%')
           .padding({ left: 16, right: 16, top: 6, bottom: 6 })
 
-          this.sectionTitle('拷贝漫画（copymanga-copy20 原生移植）')
+          Row() {
+            Text('智感握姿（底部浮动栏跟随握持手）').fontSize(14).fontColor('#1A1A1A').layoutWeight(1)
+            Toggle({ type: ToggleType.Switch, isOn: this.smartGrip })
+              .selectedColor('#E5484D')
+              .onChange((v: boolean) => {
+                this.smartGrip = v;
+                setBool(KEY.smartGrip, v);
+              })
+          }
+          .width('100%')
+          .padding({ left: 16, right: 16, top: 6, bottom: 6 })
+
+          this.sectionTitle('系统「下载」文件夹')
+          Column() {
+            Text('下载的漫画图片与备份 / 配置文件保存在系统「下载」文件夹的应用目录（Download/应用包名/：comics/ 与 config/），应用内同时保留一份副本用于离线阅读。')
+              .fontSize(11)
+              .fontColor('#999999')
+              .width('100%')
+            Text(this.downloadDir === '' ? '当前：尚未授权（首次生成备份或下载章节时会自动创建目录并授权）' : '当前目录：' + this.downloadDir)
+              .fontSize(11)
+              .fontColor('#666666')
+              .width('100%')
+              .margin({ top: 4 })
+            Row() {
+              Button('测试写入')
+                .fontSize(13)
+                .height(36)
+                .backgroundColor('#E5484D')
+                .onClick(() => {
+                  this.testDownloadDir();
+                })
+              Button('重新授权目录')
+                .fontSize(13)
+                .height(36)
+                .backgroundColor('#F0F0F0')
+                .fontColor('#333333')
+                .margin({ left: 8 })
+                .onClick(() => {
+                  this.reauthorizeDownloadDir();
+                })
+            }
+            .width('100%')
+            .margin({ top: 8 })
+          }
+          .width('100%')
+          .padding({ left: 16, right: 16, top: 4, bottom: 8 })
+          .alignItems(HorizontalAlign.Start)
+
+          this.sectionTitle('拷贝漫画（内置原生来源）')
           Column() {
             Text('API 域名（默认 api.copy4000.com，可换 api.mangacopy.com / HotManga 线路）')
               .fontSize(11)
@@ -311,7 +387,7 @@ struct SettingsPage {
             .padding({ left: 16, right: 16, top: 6, bottom: 6 })
           }, (name: string) => name)
           if (this.files.length === 0) {
-            Text('还没有备份文件。备份保存在应用沙箱 files/backups 目录（卸载应用会一并清除，请及时另存）。')
+            Text('还没有应用内备份副本。备份与 CSV 会同时保存到系统「下载」文件夹的 config/ 目录，卸载应用后仍可在文件管理中查看；应用内副本用于快速恢复。')
               .fontSize(11)
               .fontColor('#999999')
               .width('100%')
@@ -319,7 +395,7 @@ struct SettingsPage {
           }
 
           this.sectionTitle('关于与兼容性')
-          Text('MihonSY Harmony ' + APP_VERSION_NAME + '（versionCode ' + String(APP_VERSION_CODE) + '），基于 MihonSY / TachiyomiSY ' + UPSTREAM_VERSION_NAME + '。\n• 原生运行时：拷贝漫画（copymanga-copy20 1.6.90 的 ArkTS 移植）\n• 规则运行时：MHSR 声明式规则（HTML/JSON 抓取）\n• Android APK 扩展：可安装归档并查看来源，但纯血鸿蒙不运行 ART，JVM 扩展宿主尚未启用\n• 跨端同步格式：mihonsy-harmony/1 JSON（与 Android 的 protobuf 同步文件暂不互通）\n• .tachibk 备份暂不支持导入，请使用 JSON 备份或 CSV 导出')
+          Text('MihonSY Harmony ' + APP_VERSION_NAME + '（versionCode ' + String(APP_VERSION_CODE) + '），基于 MihonSY / TachiyomiSY ' + UPSTREAM_VERSION_NAME + '。\n• 原生运行时：内置拷贝漫画（ArkTS 原生实现）\n• 规则运行时：MHSR 声明式规则（HTML/JSON 抓取）\n• Android APK 扩展：可下载归档并查看来源，但纯血鸿蒙不运行 ART，JVM 扩展宿主尚未启用\n• 扩展仓库：应用不内置任何仓库链接，由用户在「扩展与仓库」中自行添加 index.pb / index.min.json 地址\n• 跨端同步格式：mihonsy-harmony/1 JSON（与 Android 的 protobuf 同步文件暂不互通）\n• .tachibk 备份暂不支持导入，请使用 JSON 备份或 CSV 导出')
             .fontSize(11)
             .fontColor('#888888')
             .width('100%')

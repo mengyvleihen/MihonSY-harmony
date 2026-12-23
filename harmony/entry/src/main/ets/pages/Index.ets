@@ -1,192 +1,198 @@
-import { promptAction } from '@kit.ArkUI';
 import { LibraryView } from '../components/LibraryView';
-import { HistoryView } from '../components/HistoryView';
 import { UpdatesView } from '../components/UpdatesView';
-import { openPage } from '../components/nav';
-import { onSyncEvent, describeSyncState } from '../services/sync_service';
-import { createBackupFile, createLibraryCsvFile } from '../services/backup_service';
-import { APP_VERSION_CODE, APP_VERSION_NAME, UPSTREAM_VERSION_NAME } from '../core/version';
+import { HistoryView } from '../components/HistoryView';
+import { BookmarksView } from '../components/BookmarksView';
+import { BrowseTab } from '../components/BrowseTab';
+import { MoreView } from '../components/MoreView';
+import { onSyncEvent } from '../services/sync_service';
+import { smartGripEnabled } from '../services/prefs';
+import { isGripActive, startGrip, stopGrip } from '../services/grip_service';
 
-interface MenuEntry {
-  title: string;
-  subtitle: string;
-  url: string;
-}
-
-const MENU: MenuEntry[] = [
-  { title: '浏览 / 搜索', subtitle: '从已安装来源看热门、最新与搜索', url: 'pages/BrowsePage' },
-  { title: '扩展与仓库', subtitle: 'Keiyoushi (index.pb) · copymanga-copy20', url: 'pages/ExtensionsPage' },
-  { title: '阅读与增强', subtitle: '图像增强、降噪、条漫与预载', url: 'pages/EnhancementPage' },
-  { title: '同步', subtitle: 'WebDAV 实时通道与全量同步', url: 'pages/SyncPage' },
-  { title: '备份与恢复', subtitle: '本地 JSON 备份、CSV 导出与设置', url: 'pages/SettingsPage' },
-];
+const DOCK_LABELS: string[] = ['书架', '更新', '历史', '书签', '浏览', '更多'];
+const DOCK_ITEM_W: number = 50;
+const DOCK_PAD: number = 6;
+const DOCK_W: number = DOCK_ITEM_W * 6 + DOCK_PAD * 2;
+const DOCK_EDGE: number = 12;
+const DOCK_BOTTOM: number = 16;
 
 @Entry
 @Component
 struct Index {
   @State tabIdx: number = 0;
   @State tick: number = 0;
-  @State syncLine: string = '';
-  @State backupLine: string = '';
+  @State handSide: string = 'center';
+  @State rootW: number = 360;
+  private tabsController: TabsController = new TabsController();
+
+  aboutToAppear(): void {
+    this.syncGrip();
+  }
 
   onPageShow(): void {
     this.tick++;
-    this.syncLine = describeSyncState();
+    this.syncGrip();
   }
 
-  private async quickBackup(): Promise<void> {
-    try {
-      const path = await createBackupFile(new Date().getTime());
-      this.backupLine = '已生成备份：' + path;
-      promptAction.showToast({ message: '备份已保存到应用沙箱 backups 目录' });
-    } catch (e) {
-      this.backupLine = '备份失败：' + (e as Error).message;
+  aboutToDisappear(): void {
+    stopGrip();
+  }
+
+  /** Starts or stops 智感握姿 tracking depending on the user setting. */
+  private syncGrip(): void {
+    if (!smartGripEnabled()) {
+      stopGrip();
+      this.handSide = 'center';
+      return;
     }
-  }
-
-  private async quickCsv(): Promise<void> {
-    try {
-      const path = await createLibraryCsvFile(new Date().getTime());
-      this.backupLine = '已导出 CSV：' + path;
-    } catch (e) {
-      this.backupLine = '导出失败：' + (e as Error).message;
+    if (isGripActive()) {
+      return;
     }
+    startGrip((side: string) => {
+      this.handSide = side;
+    }).catch(() => {
+      // unsupported device / sensor errors keep the dock centered
+    });
   }
 
-  private async manualSync(): Promise<void> {
-    this.syncLine = '正在同步…';
-    const r = await onSyncEvent('manual');
-    this.syncLine = r === null ? '尚未配置 WebDAV' : r.message;
+  private dockLeft(): number {
+    const minLeft = DOCK_EDGE;
+    const maxLeft = this.rootW - DOCK_W - DOCK_EDGE;
+    if (maxLeft <= minLeft) {
+      return minLeft;
+    }
+    if (this.handSide === 'left') {
+      return minLeft;
+    }
+    if (this.handSide === 'right') {
+      return maxLeft;
+    }
+    return Math.max(minLeft, Math.min(maxLeft, (this.rootW - DOCK_W) / 2));
+  }
+
+  private dockIcon(idx: number): Resource {
+    if (idx === 0) {
+      return $r('app.media.ic_tab_library');
+    }
+    if (idx === 1) {
+      return $r('app.media.ic_tab_updates');
+    }
+    if (idx === 2) {
+      return $r('app.media.ic_tab_history');
+    }
+    if (idx === 3) {
+      return $r('app.media.ic_tab_bookmarks');
+    }
+    if (idx === 4) {
+      return $r('app.media.ic_tab_browse');
+    }
+    return $r('app.media.ic_tab_more');
+  }
+
+  private selectTab(index: number): void {
+    if (this.tabIdx === index) {
+      return;
+    }
+    this.tabIdx = index;
+    this.tick++;
+    this.tabsController.changeIndex(index);
+    if (index === 0) {
+      onSyncEvent('libraryOpen').catch(() => {
+        // sync failures are surfaced on the sync page
+      });
+    }
   }
 
   @Builder
-  tabBarItem(index: number, title: string) {
-    Column() {
-      Text(title)
-        .fontSize(13)
-        .fontWeight(this.tabIdx === index ? FontWeight.Bold : FontWeight.Normal)
-        .fontColor(this.tabIdx === index ? '#E5484D' : '#888888')
+  dockItem(idx: number, label: string) {
+    Column({ space: 2 }) {
+      Image(this.dockIcon(idx))
+        .width(21)
+        .height(21)
+        .fillColor(this.tabIdx === idx ? '#E5484D' : '#8E8E93')
+      Text(label)
+        .fontSize(10)
+        .fontWeight(this.tabIdx === idx ? FontWeight.Medium : FontWeight.Normal)
+        .fontColor(this.tabIdx === idx ? '#E5484D' : '#8E8E93')
     }
-    .width('100%')
-    .height('100%')
+    .width(DOCK_ITEM_W)
+    .height(48)
     .justifyContent(FlexAlign.Center)
+    .backgroundColor(this.tabIdx === idx ? '#1AE5484D' : '#00000000')
+    .borderRadius(24)
+    .onClick(() => {
+      this.selectTab(idx);
+    })
+    .animation({ duration: 180, curve: Curve.EaseInOut })
   }
 
-  @Builder
-  meTab() {
-    Column() {
-      Text('我的').fontSize(22).fontWeight(FontWeight.Bold).fontColor('#1A1A1A')
-        .width('100%')
-        .padding({ left: 16, top: 12, bottom: 4 })
-      Text('MihonSY Harmony · ' + APP_VERSION_NAME + ' (' + String(APP_VERSION_CODE) + ')  ·  上游 MihonSY ' + UPSTREAM_VERSION_NAME)
-        .fontSize(12)
-        .fontColor('#888888')
-        .width('100%')
-        .padding({ left: 16, bottom: 10 })
-
-      List() {
-        ListItem() {
-          Row() {
-            Column() {
-              Text('立即同步').fontSize(15).fontColor('#1A1A1A')
-              Text(this.syncLine === '' ? describeSyncState() : this.syncLine)
-                .fontSize(11)
-                .fontColor('#888888')
-                .margin({ top: 2 })
-            }
-            .alignItems(HorizontalAlign.Start)
-            .layoutWeight(1)
-            Text('同步 ›').fontSize(13).fontColor('#E5484D')
-          }
-          .width('100%')
-          .padding({ left: 16, right: 16, top: 12, bottom: 12 })
-          .onClick(() => {
-            this.manualSync();
-          })
+  build() {
+    Stack({ alignContent: Alignment.BottomStart }) {
+      Tabs({ barPosition: BarPosition.End, controller: this.tabsController }) {
+        TabContent() {
+          LibraryView({ tick: this.tick })
         }
-        ForEach(MENU, (m: MenuEntry) => {
-          ListItem() {
-            Row() {
-              Column() {
-                Text(m.title).fontSize(15).fontColor('#1A1A1A')
-                Text(m.subtitle).fontSize(11).fontColor('#888888').margin({ top: 2 })
-              }
-              .alignItems(HorizontalAlign.Start)
-              .layoutWeight(1)
-              Text('›').fontSize(16).fontColor('#CCCCCC')
-            }
-            .width('100%')
-            .padding({ left: 16, right: 16, top: 12, bottom: 12 })
-            .onClick(() => {
-              openPage(m.url);
-            })
-          }
-        }, (m: MenuEntry) => m.url)
-        ListItem() {
-          Row() {
-            Button('生成本地备份').fontSize(13).height(34).backgroundColor('#F0F0F0').fontColor('#333333')
-              .onClick(() => {
-                this.quickBackup();
-              })
-            Button('导出书架 CSV').fontSize(13).height(34).backgroundColor('#F0F0F0').fontColor('#333333')
-              .margin({ left: 10 })
-              .onClick(() => {
-                this.quickCsv();
-              })
-          }
-          .width('100%')
-          .padding({ left: 16, right: 16, top: 12, bottom: 12 })
+
+        TabContent() {
+          UpdatesView({ tick: this.tick })
+        }
+
+        TabContent() {
+          HistoryView({ tick: this.tick })
+        }
+
+        TabContent() {
+          BookmarksView({ tick: this.tick })
+        }
+
+        TabContent() {
+          BrowseTab({ tick: this.tick })
+        }
+
+        TabContent() {
+          MoreView({ tick: this.tick })
         }
       }
+      .barHeight(0)
+      .scrollable(true)
+      .animationDuration(180)
+      .onChange((index: number) => {
+        this.tabIdx = index;
+        this.tick++;
+        if (index === 0) {
+          onSyncEvent('libraryOpen').catch(() => {
+            // sync failures are surfaced on the sync page
+          });
+        }
+      })
       .width('100%')
-      .layoutWeight(1)
-      .divider({ strokeWidth: 1, color: '#F0F0F0' })
+      .height('100%')
 
-      if (this.backupLine !== '') {
-        Text(this.backupLine)
-          .fontSize(11)
-          .fontColor('#666666')
-          .padding({ left: 16, right: 16, bottom: 10 })
-          .maxLines(2)
+      // Floating capsule dock: translucent, blurred, spring-follows the holding hand (智感握姿).
+      Row() {
+        ForEach(DOCK_LABELS, (label: string, idx: number) => {
+          this.dockItem(idx, label)
+        }, (label: string, idx: number) => String(idx) + label)
       }
+      .width(DOCK_W)
+      .height(60)
+      .padding({ left: DOCK_PAD, right: DOCK_PAD })
+      .alignItems(VerticalAlign.Center)
+      .backgroundColor('#F0FFFFFF')
+      .backdropBlur(28)
+      .borderRadius(30)
+      .border({ width: 1, color: '#14000000' })
+      .shadow({ radius: 22, color: '#26000000', offsetX: 0, offsetY: 6 })
+      .margin({ left: this.dockLeft(), bottom: DOCK_BOTTOM })
+      .animation({ duration: 280, curve: Curve.EaseInOut })
     }
     .width('100%')
     .height('100%')
     .backgroundColor('#FFFFFF')
-  }
-
-  build() {
-    Tabs({ barPosition: BarPosition.End, index: this.tabIdx }) {
-      TabContent() {
-        LibraryView({ tick: this.tick })
-      }
-      .tabBar(this.tabBarItem(0, '书架'))
-
-      TabContent() {
-        HistoryView({ tick: this.tick })
-      }
-      .tabBar(this.tabBarItem(1, '历史'))
-
-      TabContent() {
-        UpdatesView({ tick: this.tick })
-      }
-      .tabBar(this.tabBarItem(2, '更新'))
-
-      TabContent() {
-        this.meTab()
-      }
-      .tabBar(this.tabBarItem(3, '我的'))
-    }
-    .barHeight(52)
-    .onChange((index: number) => {
-      this.tabIdx = index;
-      if (index === 0) {
-        onSyncEvent('libraryOpen').catch(() => {
-          // ignore
-        });
+    .onAreaChange((oldValue: Area, newValue: Area) => {
+      const w = newValue.width;
+      if (typeof w === 'number' && (w as number) > 0) {
+        this.rootW = w as number;
       }
     })
-    .width('100%')
-    .height('100%')
   }
 }

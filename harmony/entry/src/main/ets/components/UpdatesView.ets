@@ -137,7 +137,9 @@ export struct UpdatesView {
       }
       .width('100%')
       .layoutWeight(1)
+      .padding({ bottom: 104 })
       .divider({ strokeWidth: 1, color: '#F0F0F0' })
+      .scrollBar(BarState.Off)
     }
     .width('100%')
     .height('100%')

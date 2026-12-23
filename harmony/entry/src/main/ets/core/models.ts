@@ -16,22 +16,11 @@ export interface ExtensionRepoConfig {
 }
 
 /**
- * The two extension repositories requested by the port.
- *  - Keiyoushi publishes a gzip-compressed protobuf index (v2 format, field 101).
- *  - copymanga-copy20 (TheNano) publishes the classic `index.min.json`.
+ * No extension repository is bundled, pre-registered or advertised by the app.
+ * Users add their own repository index URLs at runtime; the parsers support both
+ * the gzip + protobuf v2 index (field 101 wrapper) and the classic JSON array format.
  */
-export const BUILTIN_REPOS: ExtensionRepoConfig[] = [
-  {
-    url: 'https://raw.githubusercontent.com/keiyoushi/extensions/repo/index.pb',
-    name: 'Keiyoushi',
-    builtin: true,
-  },
-  {
-    url: 'https://raw.githubusercontent.com/LittleSurvival/copymanga-copy20/repo/index.min.json',
-    name: 'TheNano (copymanga-copy20)',
-    builtin: true,
-  },
-];
+export const BUNDLED_REPOS: ExtensionRepoConfig[] = [];
 
 /** Content preference levels used by the new index (field 7) and the UI. */
 export const NSFW_SAFE = 1;

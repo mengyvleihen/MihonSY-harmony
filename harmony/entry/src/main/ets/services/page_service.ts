@@ -277,6 +277,56 @@ export function isChapterDownloaded(mangaId: number, chapterId: number): boolean
   return fileIo.accessSync(pageFilePath(dir, mangaId, chapterId, 0));
 }
 
+/** Number of pages stored offline for a downloaded chapter (0 when missing). */
+export function downloadedPageCount(mangaId: number, chapterId: number): number {
+  const dir = chapterDownloadDir(mangaId, chapterId);
+  const meta = readTextFile(pagesMetaPath(dir, mangaId, chapterId));
+  if (meta === '') {
+    return 0;
+  }
+  try {
+    const parsed = JSON.parse(meta) as PageListMeta;
+    return parsed.pages === undefined ? 0 : parsed.pages.length;
+  } catch (e) {
+    return 0;
+  }
+}
+
+/** Reads one offline page image from the sandbox download folder. */
+export function readDownloadedPage(mangaId: number, chapterId: number, index: number): Uint8Array {
+  return readBytes(pageFilePath(chapterDownloadDir(mangaId, chapterId), mangaId, chapterId, index));
+}
+
+/** Total bytes used by offline chapter downloads in the app sandbox. */
+export function downloadedBytesOnDisk(): number {
+  const root = filesDir() + '/downloads';
+  let total = 0;
+  try {
+    if (!fileIo.accessSync(root)) {
+      return 0;
+    }
+    const chapters = fileIo.listFileSync(root);
+    for (let i = 0; i < chapters.length; i++) {
+      const dir = root + '/' + chapters[i];
+      try {
+        const files = fileIo.listFileSync(dir);
+        for (let k = 0; k < files.length; k++) {
+          try {
+            total += fileIo.statSync(dir + '/' + files[k]).size;
+          } catch (e) {
+            // skip vanished file
+          }
+        }
+      } catch (e) {
+        // not a directory: ignore
+      }
+    }
+  } catch (e) {
+    return total;
+  }
+  return total;
+}
+
 /** Removes the offline files of a chapter and clears its downloaded flag. */
 export async function deleteDownload(mangaId: number, chapterId: number): Promise<void> {
   const dir = chapterDownloadDir(mangaId, chapterId);

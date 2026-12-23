@@ -3,6 +3,9 @@ import { fileIo } from '@kit.CoreFileKit';
 import * as db from './db';
 import { filesDir } from './app_context';
 import { KEY, getString, setString } from './prefs';
+import { saveTextToDownloads } from './public_storage';
+import { configExportRelDir } from '../core/download_naming';
+import { utf8Decode } from '../core/pb';
 import {
   BackupChapter,
   BackupData,
@@ -37,7 +40,18 @@ const SETTING_KEYS: string[] = [
   KEY.copyWebDomain,
   KEY.copyResolution,
   KEY.copyLatestMode,
+  KEY.onlyDownloaded,
+  KEY.incognito,
+  KEY.smartGrip,
 ];
+
+/** Result of an export: always a sandbox copy, plus the public Download copy when granted. */
+export interface SavedFileResult {
+  sandboxPath: string;
+  /** Path under the system Download folder (`Download/<bundleName>/config/...`), '' when export failed. */
+  downloadPath: string;
+  downloadError: string;
+}
 
 export function backupDir(): string {
   return filesDir() + '/backups';
@@ -133,34 +147,53 @@ export async function buildBackupData(): Promise<BackupData> {
   };
 }
 
-/** Creates the backup JSON and writes it to filesDir/backups; returns the file path. */
-export async function createBackupFile(now: number): Promise<string> {
+/** Writes the backup JSON to the sandbox AND to the system Download folder. */
+export async function createBackupFile(now: number): Promise<SavedFileResult> {
   const data = await buildBackupData();
   const text = createBackup(data, now);
   const dir = backupDir();
   if (!fileIo.accessSync(dir)) {
     fileIo.mkdirSync(dir);
   }
-  const path = dir + '/' + backupFileName(now);
+  const name = backupFileName(now);
+  const path = dir + '/' + name;
   const f = fileIo.openSync(path, fileIo.OpenMode.CREATE | fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.TRUNC);
   fileIo.writeSync(f.fd, text);
   fileIo.closeSync(f);
-  return path;
+  const pub = await saveTextToDownloads(configExportRelDir() + '/' + name, text);
+  return { sandboxPath: path, downloadPath: pub.path, downloadError: pub.error };
 }
 
-/** Writes the library CSV export into filesDir/backups; returns the file path. */
-export async function createLibraryCsvFile(now: number): Promise<string> {
+/** Writes the library CSV export to the sandbox AND to the system Download folder. */
+export async function createLibraryCsvFile(now: number): Promise<SavedFileResult> {
   const data = await buildBackupData();
   const csv = libraryToCsv(data.library);
   const dir = backupDir();
   if (!fileIo.accessSync(dir)) {
     fileIo.mkdirSync(dir);
   }
-  const path = dir + '/library-' + backupFileName(now).replace('.json', '.csv');
+  const name = 'library-' + backupFileName(now).replace('.json', '.csv');
+  const path = dir + '/' + name;
   const f = fileIo.openSync(path, fileIo.OpenMode.CREATE | fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.TRUNC);
   fileIo.writeSync(f.fd, csv);
   fileIo.closeSync(f);
-  return path;
+  const pub = await saveTextToDownloads(configExportRelDir() + '/' + name, csv);
+  return { sandboxPath: path, downloadPath: pub.path, downloadError: pub.error };
+}
+
+/** Reads and parses a backup JSON picked from the system file manager (content URI) or a plain path. */
+export function readBackupFromUri(uri: string): BackupEnvelope {
+  const f = fileIo.openSync(uri, fileIo.OpenMode.READ_ONLY);
+  try {
+    const stat = fileIo.statSync(f.fd);
+    const ab = new ArrayBuffer(stat.size);
+    const len = fileIo.readSync(f.fd, ab);
+    const full = new Uint8Array(ab);
+    const text = utf8Decode(full.subarray(0, len));
+    return parseBackup(text);
+  } finally {
+    fileIo.closeSync(f);
+  }
 }
 
 export function readBackupFile(path: string): BackupEnvelope {

@@ -1,7 +1,7 @@
 import { promptAction } from '@kit.ArkUI';
 import * as db from '../services/db';
 import { refreshManga, saveProgress } from '../services/library_service';
-import { downloadChapter, deleteDownload } from '../services/page_service';
+import { ChapterToDownload, downloadNow, enqueueChapters, removeDownload } from '../services/download_service';
 import { NetImage } from '../components/NetImage';
 import { back, paramNumber, pushReader } from '../components/nav';
 import { LibraryManga } from '../core/models';
@@ -18,6 +18,8 @@ struct MangaPage {
   @State loading: boolean = true;
   @State busy: string = '';
   @State message: string = '';
+  @State categories: db.CategoryRow[] = [];
+  @State categoryId: number = 0;
 
   aboutToAppear(): void {
     this.mangaId = paramNumber('mangaId', 0);
@@ -37,6 +39,8 @@ struct MangaPage {
       if (m !== null) {
         this.favorite = await db.isFavorite(m.id);
         this.chapters = await db.listChapters(m.id);
+        this.categoryId = m.categoryId;
+        this.categories = await db.listCategoryRows();
         this.message = '';
       } else {
         this.message = '漫画不存在或已删除';
@@ -103,22 +107,53 @@ struct MangaPage {
       return;
     }
     if (c.downloaded) {
-      await deleteDownload(this.mangaId, c.id);
+      await removeDownload(this.mangaId, c.id);
+      promptAction.showToast({ message: '已删除应用内离线副本（系统下载文件夹中的文件不受影响）' });
       this.reload();
       return;
     }
     this.busy = '正在下载：' + c.name;
     try {
-      const total = await downloadChapter(this.mangaId, c.id, (p) => {
+      const out = await downloadNow(this.mangaId, c.id, (p) => {
         this.busy = '正在下载：' + c.name + ' (' + String(p.done) + '/' + String(p.total) + ')';
       });
       this.busy = '';
-      promptAction.showToast({ message: '下载完成，共 ' + String(total) + ' 页' });
+      let tip = '下载完成，共 ' + String(out.pages) + ' 页';
+      if (out.exportedPath !== '') {
+        tip += '，已保存到系统「下载」文件夹';
+      } else if (out.exportError !== '') {
+        tip += '（未导出到下载文件夹：' + out.exportError + '）';
+      }
+      promptAction.showToast({ message: tip });
       this.reload();
     } catch (e) {
       this.busy = '';
       promptAction.showToast({ message: '下载失败：' + (e as Error).message });
     }
+  }
+
+  private enqueueUnread(): void {
+    const list: ChapterToDownload[] = [];
+    for (let i = 0; i < this.chapters.length; i++) {
+      const c = this.chapters[i];
+      if (!c.downloaded && !c.read) {
+        list.push({ chapterId: c.id, chapterName: c.name });
+      }
+    }
+    if (list.length === 0) {
+      promptAction.showToast({ message: '没有未读且未下载的章节' });
+      return;
+    }
+    const title = this.manga === null ? '漫画' : this.manga.title;
+    const added = enqueueChapters(this.mangaId, title, list);
+    promptAction.showToast({ message: '已加入下载队列 ' + String(added) + ' 话，可在「更多 → 下载队列」查看' });
+  }
+
+  private async chooseCategory(id: number): Promise<void> {
+    await db.setMangaCategory(this.mangaId, id);
+    this.categoryId = id;
+    promptAction.showToast({ message: id === 0 ? '已移至未分类' : '已归入分类' });
+    this.reload();
   }
 
   @Builder
@@ -223,6 +258,37 @@ struct MangaPage {
           .margin({ top: 10 })
       }
 
+      Scroll() {
+        Row() {
+          Text('未分类')
+            .fontSize(12)
+            .fontColor(this.categoryId === 0 ? '#FFFFFF' : '#555555')
+            .backgroundColor(this.categoryId === 0 ? '#E5484D' : '#F0F0F0')
+            .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+            .borderRadius(12)
+            .margin({ right: 6 })
+            .onClick(() => {
+              this.chooseCategory(0);
+            })
+          ForEach(this.categories, (cat: db.CategoryRow) => {
+            Text(cat.name)
+              .fontSize(12)
+              .fontColor(this.categoryId === cat.id ? '#FFFFFF' : '#555555')
+              .backgroundColor(this.categoryId === cat.id ? '#E5484D' : '#F0F0F0')
+              .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+              .borderRadius(12)
+              .margin({ right: 6 })
+              .onClick(() => {
+                this.chooseCategory(cat.id);
+              })
+          }, (cat: db.CategoryRow) => String(cat.id) + cat.name)
+        }
+      }
+      .scrollable(ScrollDirection.Horizontal)
+      .scrollBar(BarState.Off)
+      .width('100%')
+      .margin({ top: 8 })
+
       Row() {
         Text('章节').fontSize(15).fontWeight(FontWeight.Medium).fontColor('#1A1A1A')
         Blank()
@@ -239,6 +305,13 @@ struct MangaPage {
           .padding(6)
           .onClick(() => {
             this.markAll(false);
+          })
+        Text('下载未读')
+          .fontSize(12)
+          .fontColor('#E5484D')
+          .padding(6)
+          .onClick(() => {
+            this.enqueueUnread();
           })
       }
       .width('100%')
@@ -260,7 +333,7 @@ struct MangaPage {
         .onClick(() => {
           this.toggleBookmark(c);
         })
-      MenuItem({ content: c.downloaded ? '删除离线下载' : '下载该话' })
+      MenuItem({ content: c.downloaded ? '删除离线下载' : '下载该话（保存到系统下载文件夹）' })
         .onClick(() => {
           this.toggleDownload(c);
         })

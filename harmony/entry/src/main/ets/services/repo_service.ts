@@ -2,11 +2,13 @@
 import { fileIo } from '@kit.CoreFileKit';
 import { httpRequest } from './http_client';
 import { parseExtensionIndex, extensionAllowed } from '../core/extension_index';
-import { BUILTIN_REPOS, ExtensionIndex, ExtensionMeta, IndexMeta, SourceRef, emptyIndexMeta } from '../core/models';
+import { ExtensionIndex, ExtensionMeta, IndexMeta, SourceRef, emptyIndexMeta } from '../core/models';
+import { normalizeRepoUrl, repoNameFromUrl } from '../core/extension_index';
 import * as db from './db';
 import { filesDir } from './app_context';
 import { runtimeKindFor } from './source_service';
 import { utf8Decode } from '../core/pb';
+import { COPYMANGA_PKG, COPYMANGA_SOURCE_ID } from '../sources/copymanga';
 
 export interface ExtensionWithState {
   meta: ExtensionMeta;
@@ -22,22 +24,56 @@ export function extensionsDir(): string {
   return filesDir() + '/extensions';
 }
 
-/** Ensures both built-in repositories (Keiyoushi index.pb + copymanga-copy20 index.min.json) exist. */
+/**
+ * The app bundles no repository links. On upgrade, drop rows that older builds
+ * auto-registered as built-in (trusted = 1); user-added repositories are kept.
+ */
 export async function initRepos(): Promise<void> {
-  const existing = await db.listRepos();
-  for (let i = 0; i < BUILTIN_REPOS.length; i++) {
-    const b = BUILTIN_REPOS[i];
-    let found = false;
-    for (let j = 0; j < existing.length; j++) {
-      if (existing[j].url === b.url) {
-        found = true;
-        break;
-      }
-    }
-    if (!found) {
-      await db.upsertRepo(b.url, b.name, true);
-    }
+  await db.deleteAutoSeededRepos();
+}
+
+/**
+ * Adds a user supplied repository index URL (index.pb / index.min.json / any JSON index),
+ * refreshes it immediately and caches the parsed extensions. Rolls the row back on failure.
+ */
+export async function addRepo(rawUrl: string, rawName: string): Promise<ExtensionIndex> {
+  const url = normalizeRepoUrl(rawUrl);
+  if (url === '') {
+    throw new Error('请输入仓库索引地址');
   }
+  const givenName = rawName.trim();
+  const name = givenName === '' ? repoNameFromUrl(url) : givenName;
+  await db.upsertRepo(url, name, false);
+  try {
+    const idx = await refreshRepo(url, name);
+    const finalName = givenName === '' && idx.meta.repoName !== '' ? idx.meta.repoName : name;
+    if (finalName !== name) {
+      await db.upsertRepo(url, finalName, false);
+    }
+    return idx;
+  } catch (e) {
+    await db.deleteRepo(url);
+    throw e as Error;
+  }
+}
+
+/** Removes a repository together with its cached index (installed extensions keep working). */
+export async function removeRepo(url: string): Promise<void> {
+  await db.deleteRepo(url);
+}
+
+/** Repositories with cached extension counts. */
+export async function listReposWithCount(): Promise<db.RepoWithCount[]> {
+  return db.listReposWithCount();
+}
+
+/**
+ * Sources that run natively inside the app without any extension repository
+ * (the built-in ArkTS port of CopyManga).
+ */
+export async function listNativeSources(): Promise<AvailableSource[]> {
+  const ref: SourceRef = { id: COPYMANGA_SOURCE_ID, pkg: COPYMANGA_PKG, name: '拷贝漫画', lang: 'zh', baseUrl: '' };
+  return [{ ref: ref, extName: '拷贝漫画（内置原生来源）', runtime: 'native' }];
 }
 
 /** Downloads and parses one repository index, then caches it in the database. */
@@ -223,7 +259,6 @@ export interface AvailableSource {
   extName: string;
   runtime: string;
 }
-
 export async function listAvailableSources(): Promise<AvailableSource[]> {
   const installed = await db.listInstalledExtensions();
   const out: AvailableSource[] = [];
@@ -266,4 +301,21 @@ export function filterByContent(list: ExtensionWithState[], contentPref: number)
 
 export function decodeIndexText(bytes: Uint8Array): string {
   return utf8Decode(bytes);
+}
+
+/** All sources the Browse tab can open: built-in native runtimes plus installed extensions. */
+export async function listBrowseSources(): Promise<AvailableSource[]> {
+  const out: AvailableSource[] = await listNativeSources();
+  const seen: Record<string, boolean> = {};
+  for (let i = 0; i < out.length; i++) {
+    seen[out[i].ref.id] = true;
+  }
+  const installed = await listAvailableSources();
+  for (let i = 0; i < installed.length; i++) {
+    if (seen[installed[i].ref.id] !== true) {
+      out.push(installed[i]);
+      seen[installed[i].ref.id] = true;
+    }
+  }
+  return out;
 }

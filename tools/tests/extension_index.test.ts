@@ -10,16 +10,19 @@ import {
   indexLanguages,
   parseExtensionIndex,
   parseKeiyoushiIndex,
+  normalizeRepoUrl,
   parseLegacyJsonIndex,
   queryExtensions,
+  repoNameFromUrl,
   resolveRepoFile,
 } from '../.build/core/extension_index.ts';
-import { BUILTIN_REPOS, NSFW_MIXED, NSFW_NSFW, NSFW_SAFE } from '../.build/core/models.ts';
+import { NSFW_MIXED, NSFW_NSFW, NSFW_SAFE } from '../.build/core/models.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fx = join(here, '..', 'fixtures');
-const KEY_URL = BUILTIN_REPOS[0].url;
-const COPY_URL = BUILTIN_REPOS[1].url;
+// The app ships no built-in repositories; these are just representative index URLs for the parsers.
+const KEY_URL = 'https://example.test/pb-repo/repo/index.pb';
+const COPY_URL = 'https://example.test/json-repo/repo/index.min.json';
 
 // --- inflate: DEFLATE raw stream generated with zlib (fixed + dynamic Huffman) ---------
 import { deflateRawSync, gzipSync } from 'node:zlib';
@@ -116,10 +119,7 @@ import { deflateRawSync, gzipSync } from 'node:zlib';
   assert.equal(cm.code, 90);
   assert.equal(cm.lang, 'zh');
   assert.equal(cm.nsfw, NSFW_NSFW);
-  assert.equal(
-    cm.apkUrl,
-    'https://raw.githubusercontent.com/LittleSurvival/copymanga-copy20/repo/tachiyomi-zh.copymanga-v1.6.90.apk',
-  );
+  assert.equal(cm.apkUrl, COPY_URL.replace('index.min.json', 'tachiyomi-zh.copymanga-v1.6.90.apk'));
   assert.equal(cm.sources.length, 1);
   assert.equal(cm.sources[0].id, '6696312508930833206');
   assert.equal(cm.sources[0].name, '拷贝漫画');
@@ -129,7 +129,8 @@ import { deflateRawSync, gzipSync } from 'node:zlib';
   assert.equal(vomic.nsfw, NSFW_SAFE);
   // every extension in the repo resolves to an absolute apk url under /repo/
   for (const e of idx.extensions) {
-    assert.match(e.apkUrl, /^https:\/\/raw\.githubusercontent\.com\/LittleSurvival\/copymanga-copy20\/repo\/.+\.apk$/);
+    assert.ok(e.apkUrl.startsWith('https://example.test/json-repo/repo/'));
+    assert.ok(e.apkUrl.endsWith('.apk'));
   }
   // 1.6.90 → the repo announces "extension API 1.6"
   assert.ok(idx.extensions.some((e) => e.name.includes('BaoziManhuaPlus')));
@@ -143,6 +144,12 @@ import { deflateRawSync, gzipSync } from 'node:zlib';
   assert.equal(resolveRepoFile('https://x.test/repo/index.min.json', 'https://cdn/a.apk'), 'https://cdn/a.apk');
   assert.throws(() => parseExtensionIndex(new Uint8Array([1, 2, 3]), 'u', 'n'));
   assert.throws(() => parseLegacyJsonIndex('{}', 'u', 'n'));
+  // repository URL normalisation (user supplied links only)
+  assert.equal(normalizeRepoUrl('  example.test/repo/index.min.json/  '), 'https://example.test/repo/index.min.json');
+  assert.equal(normalizeRepoUrl('http://example.test/repo/index.pb'), 'http://example.test/repo/index.pb');
+  assert.equal(normalizeRepoUrl(''), '');
+  assert.equal(repoNameFromUrl('https://example.test/my-repo/repo/index.pb'), 'my-repo/repo');
+  assert.equal(repoNameFromUrl('https://example.test/index.min.json'), 'example.test');
 }
 
 console.log('test_extension_index: ok');

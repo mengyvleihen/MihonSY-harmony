@@ -3,6 +3,7 @@ import * as db from './db';
 import { getSource } from './source_service';
 import { OnlineSource } from '../sources/source_api';
 import { COPYMANGA_PKG, COPYMANGA_SOURCE_ID } from '../sources/copymanga';
+import { isIncognito } from './prefs';
 import { ChapterItem, LibraryManga, MangaItem, SourceRef } from '../core/models';
 
 /** Finds the extension package that owns a source id (needed to build the runtime). */
@@ -143,7 +144,9 @@ export function isChapterRead(c: ChapterItem): boolean {
 /** Saves reading progress for a chapter and records it in history. */
 export async function saveProgress(mangaId: number, chapterId: number, lastPageRead: number, read: boolean, pageCount: number): Promise<void> {
   await db.saveChapterProgress(chapterId, lastPageRead, read, pageCount);
-  await db.addHistory(mangaId, chapterId, new Date().getTime());
+  if (!isIncognito()) {
+    await db.addHistory(mangaId, chapterId, new Date().getTime());
+  }
   const m = await db.getManga(mangaId);
   if (m !== null && !m.initialized) {
     // history rows show the cover/title from manga; nothing else to do

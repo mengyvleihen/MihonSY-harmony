@@ -1116,3 +1116,226 @@ export async function isFavorite(id: number): Promise<boolean> {
     rs.close();
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Repository cleanup, downloads, bookmarks, categories, stats         */
+/* ------------------------------------------------------------------ */
+
+export interface RepoWithCount {
+  url: string;
+  name: string;
+  count: number;
+  updatedAt: number;
+  trusted: boolean;
+}
+
+/** Repositories with the number of cached extensions, for the repository manager UI. */
+export async function listReposWithCount(): Promise<RepoWithCount[]> {
+  const rows = await listRepos();
+  const out: RepoWithCount[] = [];
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    const rs = await db().querySql('SELECT COUNT(*) AS c FROM extension_index_cache WHERE repo_url = ?', [r.url]);
+    let count = 0;
+    try {
+      if (rs.goToNextRow()) {
+        count = n(rs, 'c');
+      }
+    } finally {
+      rs.close();
+    }
+    out.push({ url: r.url, name: r.name, count: count, updatedAt: r.updatedAt, trusted: r.trusted });
+  }
+  return out;
+}
+
+/**
+ * Removes repositories that older builds auto-registered as built-in (trusted = 1).
+ * The app no longer bundles any repository links; only user-added rows survive.
+ */
+export async function deleteAutoSeededRepos(): Promise<number> {
+  const rows = await listRepos();
+  let removed = 0;
+  for (let i = 0; i < rows.length; i++) {
+    if (rows[i].trusted) {
+      await deleteRepo(rows[i].url);
+      removed++;
+    }
+  }
+  return removed;
+}
+
+export interface DownloadedChapterRow {
+  chapterId: number;
+  mangaId: number;
+  chapterName: string;
+  mangaTitle: string;
+  thumbnailUrl: string;
+  sourceId: string;
+  mangaUrl: string;
+  pageCount: number;
+}
+
+export async function listDownloadedChapters(): Promise<DownloadedChapterRow[]> {
+  const rs = await db().querySql(
+    `SELECT c.id AS chapter_id, c.manga_id AS manga_id, c.name AS chapter_name, c.page_count AS page_count,
+            m.title AS manga_title, m.thumbnail_url AS thumbnail_url, m.source_id AS source_id, m.url AS manga_url
+       FROM chapter c JOIN manga m ON m.id = c.manga_id
+      WHERE c.downloaded = 1
+      ORDER BY c.manga_id ASC, c.source_order ASC`,
+  );
+  const out: DownloadedChapterRow[] = [];
+  try {
+    while (rs.goToNextRow()) {
+      out.push({
+        chapterId: n(rs, 'chapter_id'),
+        mangaId: n(rs, 'manga_id'),
+        chapterName: s(rs, 'chapter_name'),
+        mangaTitle: s(rs, 'manga_title'),
+        thumbnailUrl: s(rs, 'thumbnail_url'),
+        sourceId: s(rs, 'source_id'),
+        mangaUrl: s(rs, 'manga_url'),
+        pageCount: n(rs, 'page_count'),
+      });
+    }
+  } finally {
+    rs.close();
+  }
+  return out;
+}
+
+export async function listDownloadedMangaIds(): Promise<number[]> {
+  const rs = await db().querySql('SELECT DISTINCT manga_id FROM chapter WHERE downloaded = 1');
+  const out: number[] = [];
+  try {
+    while (rs.goToNextRow()) {
+      out.push(n(rs, 'manga_id'));
+    }
+  } finally {
+    rs.close();
+  }
+  return out;
+}
+
+export interface BookmarkedChapterRow {
+  chapterId: number;
+  mangaId: number;
+  chapterName: string;
+  mangaTitle: string;
+  thumbnailUrl: string;
+}
+
+export async function listBookmarkedChapters(): Promise<BookmarkedChapterRow[]> {
+  const rs = await db().querySql(
+    `SELECT c.id AS chapter_id, c.manga_id AS manga_id, c.name AS chapter_name,
+            m.title AS manga_title, m.thumbnail_url AS thumbnail_url
+       FROM chapter c JOIN manga m ON m.id = c.manga_id
+      WHERE c.bookmark = 1
+      ORDER BY c.date_upload DESC, c.id DESC
+      LIMIT 500`,
+  );
+  const out: BookmarkedChapterRow[] = [];
+  try {
+    while (rs.goToNextRow()) {
+      out.push({
+        chapterId: n(rs, 'chapter_id'),
+        mangaId: n(rs, 'manga_id'),
+        chapterName: s(rs, 'chapter_name'),
+        mangaTitle: s(rs, 'manga_title'),
+        thumbnailUrl: s(rs, 'thumbnail_url'),
+      });
+    }
+  } finally {
+    rs.close();
+  }
+  return out;
+}
+
+export interface CategoryRow {
+  id: number;
+  name: string;
+  count: number;
+}
+
+/** Categories with the number of shelf entries assigned to each. */
+export async function listCategoryRows(): Promise<CategoryRow[]> {
+  const rs = await db().querySql(
+    `SELECT c.id AS id, c.name AS name,
+            (SELECT COUNT(*) FROM manga m WHERE m.category_id = c.id AND m.favorite = 1) AS cnt
+       FROM category c ORDER BY c.sort_order ASC, c.id ASC`,
+  );
+  const out: CategoryRow[] = [];
+  try {
+    while (rs.goToNextRow()) {
+      out.push({ id: n(rs, 'id'), name: s(rs, 'name'), count: n(rs, 'cnt') });
+    }
+  } finally {
+    rs.close();
+  }
+  return out;
+}
+
+/** Creates a category (if needed) and returns its id; 0 when the name is blank or duplicated. */
+export async function saveCategory(name: string): Promise<number> {
+  const clean = name.trim();
+  if (clean === '') {
+    return 0;
+  }
+  const existing = await categoryIdOf(clean);
+  return existing;
+}
+
+export async function renameCategory(id: number, name: string): Promise<void> {
+  const clean = name.trim();
+  if (clean === '' || id <= 0) {
+    return;
+  }
+  await exec('UPDATE category SET name = ? WHERE id = ?', [clean, id]);
+}
+
+/** Deletes a category and moves its shelf entries back to the default category (0). */
+export async function deleteCategoryRow(id: number): Promise<void> {
+  if (id <= 0) {
+    return;
+  }
+  await exec('UPDATE manga SET category_id = 0 WHERE category_id = ?', [id]);
+  await exec('DELETE FROM category WHERE id = ?', [id]);
+}
+
+export interface LibraryStatsRows {
+  shelfCount: number;
+  chapterCount: number;
+  readChapters: number;
+  downloadedChapters: number;
+  historyCount: number;
+  bookmarkCount: number;
+  categoryCount: number;
+  repoCount: number;
+  extensionCount: number;
+}
+
+async function countSql(sql: string, args: relationalStore.ValueType[]): Promise<number> {
+  const rs = await db().querySql(sql, args);
+  try {
+    if (rs.goToNextRow()) {
+      return n(rs, 'c');
+    }
+    return 0;
+  } finally {
+    rs.close();
+  }
+}
+
+export async function getStats(): Promise<LibraryStatsRows> {
+  return {
+    shelfCount: await countSql('SELECT COUNT(*) AS c FROM manga WHERE favorite = 1', []),
+    chapterCount: await countSql('SELECT COUNT(*) AS c FROM chapter', []),
+    readChapters: await countSql('SELECT COUNT(*) AS c FROM chapter WHERE read = 1', []),
+    downloadedChapters: await countSql('SELECT COUNT(*) AS c FROM chapter WHERE downloaded = 1', []),
+    historyCount: await countSql('SELECT COUNT(*) AS c FROM history', []),
+    bookmarkCount: await countSql('SELECT COUNT(*) AS c FROM page_bookmark WHERE deleted_at = 0', []),
+    categoryCount: await countSql('SELECT COUNT(*) AS c FROM category', []),
+    repoCount: await countSql('SELECT COUNT(*) AS c FROM repo', []),
+    extensionCount: await countSql('SELECT COUNT(*) AS c FROM extension WHERE installed = 1', []),
+  };
+}

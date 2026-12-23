@@ -11,6 +11,10 @@
     {
       "name": "EntryAbility_label",
       "value": "MihonSY"
+    },
+    {
+      "name": "gesture_reason",
+      "value": "用于识别左右手握持状态，让底部浮动导航栏自动移动到拇指易操作的一侧"
     }
   ]
 }

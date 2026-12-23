@@ -9,6 +9,12 @@
     "pages/UpdatesPage",
     "pages/SettingsPage",
     "pages/SyncPage",
-    "pages/EnhancementPage"
+    "pages/EnhancementPage",
+    "pages/DownloadsPage",
+    "pages/CategoriesPage",
+    "pages/StatsPage",
+    "pages/BatchImportPage",
+    "pages/AboutPage",
+    "pages/HelpPage"
   ]
 }

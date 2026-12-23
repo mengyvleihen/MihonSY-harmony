@@ -1,11 +1,11 @@
 /**
- * CopyManga native source — a faithful ArkTS port of the `copymanga` extension shipped by
- * https://github.com/LittleSurvival/copymanga-copy20 (pkg eu.kanade.tachiyomi.extension.zh.copymanga,
+ * CopyManga native source — a faithful ArkTS port of the `copymanga` extension
+ * (pkg eu.kanade.tachiyomi.extension.zh.copymanga,
  * source id 6696312508930833206). Android loads that extension's APK; HarmonyOS NEXT cannot, so the
  * same REST endpoints, headers, DTO mappings and filters are implemented here in pure TS
  * (unit-tested with fixtures in tools/tests/copymanga.test.ts).
  *
- * Endpoint reference: copy20 src/zh/copymanga/.../api/ApiRepo.kt and Constants.kt (fetched 2026-12-23).
+ * Endpoint reference: upstream extension constants (fetched 2026-12-23).
  */
 
 import { emptyManga, MANGA_STATUS_COMPLETED, MANGA_STATUS_ONGOING, MANGA_STATUS_UNKNOWN, selectFilter, sortFilter } from '../core/models';

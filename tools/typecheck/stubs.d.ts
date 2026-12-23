@@ -19,10 +19,44 @@ declare module '@kit.AbilityKit' {
       [key: string]: any;
     }
   }
+  export type Permissions = string;
+  export namespace abilityAccessCtrl {
+    interface AtManager {
+      requestPermissionsFromUser(context: any, permissions: Array<Permissions>): Promise<{ authResults: number[] }>;
+      checkAccessToken(tokenId: number, permission: Permissions): Promise<number>;
+    }
+    const GrantStatus: { PERMISSION_GRANTED: number; PERMISSION_DENIED: number };
+    function createAtManager(): AtManager;
+  }
   export const AbilityConstant: any;
   export const UIAbility: any;
   export type Want = any;
 }
+
+declare module '@kit.BasicServicesKit' {
+  export interface BusinessError {
+    code: number;
+    message: string;
+  }
+}
+
+declare module '@kit.MultimodalAwarenessKit' {
+  export namespace motion {
+    enum HoldingHandStatus {
+      NOT_HELD = 0,
+      LEFT_HAND_HELD = 1,
+      RIGHT_HAND_HELD = 2,
+      BOTH_HANDS_HELD = 3,
+      UNKNOWN_STATUS = 16,
+    }
+    function on(type: 'holdingHandChanged', callback: (status: HoldingHandStatus) => void): void;
+    function off(type: 'holdingHandChanged', callback?: (status: HoldingHandStatus) => void): void;
+    function on(type: 'operatingHandChanged', callback: (status: number) => void): void;
+    function off(type: 'operatingHandChanged', callback?: (status: number) => void): void;
+  }
+}
+
+declare function canIUse(syscap: string): boolean;
 
 declare module '@kit.ArkData' {
   export namespace preferences {
@@ -95,6 +129,12 @@ declare module '@kit.ImageKit' {
 
 declare module '@kit.CoreFileKit' {
   export const fileIo: any;
+  export const picker: any;
+  export const fileUri: any;
+}
+
+declare module '@kit.ArkUI' {
+  export const promptAction: any;
 }
 
 declare module '@kit.ArkUI' {

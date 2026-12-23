@@ -619,7 +619,10 @@ function cmdNotes() {
   lines.push(`- 对应上游：\`${lock.upstream.repo}\` v${lock.upstream.versionName}（versionCode ${lock.upstream.versionCode}，提交 \`${String(lock.upstream.commit).slice(0, 10)}\`）`);
   lines.push(`- 鸿蒙 versionCode：${lock.harmony.versionCode}；目标架构：arm64-v8a；bundleName：\`${bundleName}\``);
   lines.push(`- 系统兼容：最低 HarmonyOS 5.0（API 12）；使用 HarmonyOS 7.0（API 26）SDK 编译，target API 26（release build）`);
-  lines.push(`- 图标已换回上游 MihonSY 原版图标（\`app/src/main/ic_launcher-web.png\`）`);
+  lines.push(`- 图标使用上游 MihonSY 原版图标（\`app/src/main/ic_launcher-web.png\`）`);
+  lines.push(`- 底部导航：6 页签（书架 / 更新 / 历史 / 书签 / 浏览 / 更多）浮动胶囊 Dock，接入鸿蒙「智感握姿」跟随握持手左右移动`);
+  lines.push(`- 仓库：应用不内置任何扩展仓库链接，在「扩展与仓库」中自行添加（支持 index.pb 与 index.min.json）`);
+  lines.push(`- 存储：下载的漫画图片（comics/）与 JSON / CSV 配置备份（config/）保存到系统「下载」文件夹的应用目录（Download/包名/）`);
   lines.push(`- 安装包：${signed ? `**已签名**（\`${hapName}\`），可直接用 hdc 安装到签名 Profile 包含的设备` : `本次仅产出**未签名** HAP（仓库未配置签名 Secrets），需要按 docs/publish-and-build.md 签名后再安装`}`);
   lines.push('');
   lines.push('## 安装');

@@ -1,7 +1,7 @@
 /**
  * Source registry & runtimes.
  *
- *  - "native": ArkTS ports of extensions (CopyManga from copymanga-copy20 1.6.90).
+ *  - "native": ArkTS native ports bundled with the app (CopyManga).
  *  - "rule":   MHSR declarative rule packages evaluated by core/rule_engine.ts.
  *  - "jvm":    reserved for the embedded JVM extension host (Android APK compatibility);
  *              see harmony/docs/extension-compat.md. Not enabled on device yet.

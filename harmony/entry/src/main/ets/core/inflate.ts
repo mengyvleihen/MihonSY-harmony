@@ -3,7 +3,7 @@
  *
  * Why not @ohos.zlib? In-memory gunzip is available on newer API levels only, and the
  * extension index must be decoded the same way in unit tests (Node) and on device.
- * The Keiyoushi `index.pb` is a gzip-compressed protobuf, so this is on the critical path.
+ * Gzip-compressed protobuf `index.pb` files rely on this, so it is on the critical path.
  *
  * Algorithm: canonical Huffman decoding following the structure of Mark Adler's "puff".
  */

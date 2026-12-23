@@ -1,17 +1,17 @@
 /**
  * Extension repository index parsers.
  *
- * Supported formats (verified against the live repositories on 2026-12-23):
+ * Supported formats (both verified against live public indexes on 2026-12-23):
  *
- *  1. Keiyoushi — `repo/index.pb` is GZIP + protobuf (v2 "index" message):
+ *  1. GZIP + protobuf v2 index (e.g. `repo/index.pb`):
  *       top:    1 name, 2 shortName, 3 fingerprint(sha256 hex), 4 contact{1 website, 2 discord},
  *               5 iconUrl, 101 Extensions{ repeated Extension extensions = 1 }
  *       ext:    1 name, 2 pkg, 3 urls{1 apkUrl, 2 iconUrl, 501 jarUrl}, 4 extLibVersion,
  *               5 code, 6 versionName, 7 nsfw(1 safe / 2 mixed / 3 18+), 8 repeated Source
  *       source: 1 id(uint64), 2 name, 3 lang, 4 baseUrl
- *     (the repository has no index.min.json any more; the pb is the only index)
+ *     (some repositories publish only this pb index)
  *
- *  2. copymanga-copy20 (TheNano) — `repo/index.min.json`: array of
+ *  2. Classic JSON index (e.g. `repo/index.min.json`): array of
  *       { name, pkg, apk, lang, code, version, nsfw:0|1, sources:[{id, lang, name, baseUrl}] }
  *     with `apk` relative to the index file.
  */
@@ -57,6 +57,39 @@ function findFields(fields: PbField[], no: number): PbField[] {
     }
   }
   return out;
+}
+
+/** Normalises a user supplied repository index URL: trims blanks, defaults to https://. */
+export function normalizeRepoUrl(input: string): string {
+  let u = (input === undefined || input === null ? '' : String(input)).trim();
+  if (u === '') {
+    return '';
+  }
+  if (u.indexOf('http://') !== 0 && u.indexOf('https://') !== 0) {
+    if (u.indexOf('://') > 0) {
+      // keep other explicit schemes untouched (they will simply fail to download)
+      return u;
+    }
+    u = 'https://' + u;
+  }
+  while (u.length > 1 && u.charAt(u.length - 1) === '/') {
+    u = u.substring(0, u.length - 1);
+  }
+  return u;
+}
+
+/** Derives a display name for a repository from its index URL. */
+export function repoNameFromUrl(url: string): string {
+  let rest = url.replace(/^https?:\/\//, '');
+  const slash = rest.lastIndexOf('/');
+  if (slash > 0) {
+    rest = rest.substring(0, slash);
+  }
+  const parts = rest.split('/');
+  if (parts.length >= 2) {
+    return parts[parts.length - 2] + '/' + parts[parts.length - 1];
+  }
+  return rest === '' ? '自定义仓库' : rest;
 }
 
 /** Resolves `apk` relative to the index url, e.g. .../repo/index.min.json + tachiyomi-zh.x.apk. */
@@ -184,7 +217,7 @@ function fileNameOf(url: string): string {
   return cut >= 0 ? clean.substring(cut + 1) : clean;
 }
 
-/** Parses the classic `index.min.json` (copymanga-copy20 and many community repos). */
+/** Parses the classic `index.min.json` format used by many community repos. */
 export function parseLegacyJsonIndex(text: string, repoUrl: string, repoName: string): ExtensionIndex {
   const meta = emptyIndexMeta(repoName);
   const list = JSON.parse(text) as LegacyExtensionJson[];

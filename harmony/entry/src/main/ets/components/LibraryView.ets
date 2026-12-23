@@ -2,7 +2,7 @@
 import { promptAction } from '@kit.ArkUI';
 import * as db from '../services/db';
 import { onSyncEvent } from '../services/sync_service';
-import { getString, KEY } from '../services/prefs';
+import { getString, KEY, onlyDownloaded } from '../services/prefs';
 import { NetImage } from './NetImage';
 import { pushManga, pushReader } from './nav';
 import { LibraryManga, PageBookmark } from '../core/models';
@@ -40,7 +40,22 @@ export struct LibraryView {
     this.loading = true;
     try {
       this.categories = await db.listCategories();
-      this.items = await db.listLibrary(this.categoryId, FILTER_KEYS[this.filterIdx], SORT_KEYS[this.sortIdx]);
+      let items: LibraryManga[] = await db.listLibrary(this.categoryId, FILTER_KEYS[this.filterIdx], SORT_KEYS[this.sortIdx]);
+      if (onlyDownloaded()) {
+        const ids = await db.listDownloadedMangaIds();
+        const allow: Record<string, boolean> = {};
+        for (let i = 0; i < ids.length; i++) {
+          allow[String(ids[i])] = true;
+        }
+        const filtered: LibraryManga[] = [];
+        for (let i = 0; i < items.length; i++) {
+          if (allow[String(items[i].id)] === true) {
+            filtered.push(items[i]);
+          }
+        }
+        items = filtered;
+      }
+      this.items = items;
       this.bookmarks = await db.listBookmarks(false);
       this.message = '';
     } catch (e) {
@@ -229,7 +244,7 @@ export struct LibraryView {
     .columnsTemplate('1fr 1fr 1fr')
     .columnsGap(10)
     .rowsGap(12)
-    .padding({ left: 16, right: 16, bottom: 16 })
+    .padding({ left: 16, right: 16, bottom: 108 })
     .width('100%')
     .layoutWeight(1)
     .scrollBar(BarState.Off)
@@ -302,6 +317,7 @@ export struct LibraryView {
     }
     .width('100%')
     .layoutWeight(1)
+    .padding({ bottom: 104 })
     .divider({ strokeWidth: 1, color: '#EEEEEE' })
   }
 
