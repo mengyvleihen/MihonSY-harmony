@@ -1,0 +1,14 @@
+{
+  "src": [
+    "pages/Index",
+    "pages/MangaPage",
+    "pages/ReaderPage",
+    "pages/BrowsePage",
+    "pages/ExtensionsPage",
+    "pages/HistoryPage",
+    "pages/UpdatesPage",
+    "pages/SettingsPage",
+    "pages/SyncPage",
+    "pages/EnhancementPage"
+  ]
+}

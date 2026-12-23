@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "MihonSY 漫画阅读器（纯血鸿蒙 / HarmonyOS NEXT）"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "MihonSY 主入口"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "MihonSY"
+    }
+  ]
+}

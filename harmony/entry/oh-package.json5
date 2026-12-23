@@ -1,0 +1,11 @@
+{
+  "name": "entry",
+  "version": "1.2.1",
+  "description": "MihonSY HarmonyOS entry module",
+  "main": "",
+  "author": "MihonSY Harmony port contributors",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "libenhance": "file:./src/main/cpp/types/libenhance"
+  }
+}

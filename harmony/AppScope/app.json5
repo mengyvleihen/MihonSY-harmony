@@ -1,0 +1,10 @@
+{
+  "app": {
+    "bundleName": "eu.kanade.mihonsy",
+    "vendor": "mihonsy",
+    "versionCode": 1002001,
+    "versionName": "1.2.1",
+    "icon": "$media:app_icon",
+    "label": "$string:app_name"
+  }
+}

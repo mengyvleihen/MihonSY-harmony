@@ -1,0 +1,59 @@
+# harmony/ — HarmonyOS NEXT 工程说明
+
+用 DevEco Studio 5.0+（API 12）打开本目录。bundleName `eu.kanade.mihonsy`，versionName `1.2.1`，versionCode `1002001`。
+
+## 模块与文件
+
+```
+AppScope/app.json5                     应用级配置与图标
+build-profile.json5 / hvigorfile.ts    工程构建配置（compatibleSdkVersion 5.0.0(12)）
+entry/build-profile.json5              entry 模块，externalNativeOptions 指向 cpp/CMakeLists.txt（arm64-v8a）
+entry/oh-package.json5                 本地依赖 libenhance
+entry/src/main/module.json5            EntryAbility、页面列表、INTERNET / GET_NETWORK_INFO 权限
+entry/src/main/cpp/enhance.cpp         NAPI：resample(Lanczos3/Catmull-Rom)、denoise(guided filter)、areaDownscale
+entry/src/main/cpp/types/libenhance/   NAPI 类型声明与 oh-package.json5
+entry/src/main/ets/
+  entryability/EntryAbility.ets        初始化上下文/偏好/数据库/内置仓库/拷贝来源；启动与回前台同步触发
+  core/                                纯 TS 核心（无 @kit 依赖，Node 可单测）
+  sources/                             OnlineSource 接口 + copymanga.ts 原生移植
+  services/
+    app_context.ts                     保存 UIAbilityContext，导出 filesDir/cacheDir
+    prefs.ts                           @kit.ArkData preferences 封装（KEY 常量 + typed accessors）
+    http_client.ts                     @kit.NetworkKit http 封装（字节/文本、gzip 自动解压、ETag）
+    db.ts                              @kit.ArkData relationalStore（mihonsy.db），建表、迁移列、书架/章节/历史/书签/分类/仓库/扩展/账本/同步导入导出
+    source_service.ts                  CopyMangaSource、RuleSource、规则包注册、runtimeKindFor
+    repo_service.ts                    内置仓库初始化、索引刷新与缓存、扩展安装/卸载、可用来源
+    library_service.ts                 来源解析、打开漫画、刷新详情章节、书库更新、进度保存、上下章
+    sync_service.ts                    WebDAV 全量信封 + 三轻通道、触发调度、WebDAV 传输
+    enhance_service.ts                 ImageKit 解码 + enhance_policy + libenhance 调用
+    page_service.ts                    页列表缓存、图片字节（离线→缓存→网络）、章节下载
+    backup_service.ts                  JSON 备份/恢复、CSV 导出
+  components/
+    NetImage.ets                       带 Referer 的远程图片（PixelMap 内存缓存）
+    LibraryView.ets                    书架网格 / 分类 / 筛选排序 / 书签页签
+    HistoryView.ets                    历史（进度文案、删除、清空写墓碑）
+    UpdatesView.ets                    检查更新
+    nav.ts                             页面路由与参数读取
+  pages/                               Index Browse Manga Reader Extensions History Updates Settings Sync Enhancement
+```
+
+## 数据流
+
+- **来源**：`library_service.resolveSourceRef(sourceId)` 在已安装扩展的 `sourcesJson` 中反查包名 → `source_service.getSource(pkg, sourceId)` 按 `runtimeKindFor` 返回 `CopyMangaSource` / `RuleSource` / null。
+- **打开漫画**：`openManga(item, favorite, force)` 写 `manga` 行 → 拉详情与章节 → `replaceChapters` 保留本地阅读状态。
+- **阅读**：`ReaderPage` 读取章节页列表（`page_service.getChapterPages`，带缓存）→ 解码首图确定条漫 → `enhance_service.enhancePage` 在解码后用真实尺寸执行 `selectEnhancePlan` → 结果 PixelMap 直接给 `Image`。进度写入 `saveProgress`（含历史），到末页自动标记已读。
+- **同步**：`sync_service` 以 `core/sync_core.ts` 的合并规则读写 WebDAV 上的 4 个 JSON 文件；书签账本在成功推送后写 `sync_ledger` 表；历史清空时间存于偏好 `history_cleared_at`。
+- **增强策略**：`selectEnhancePlan` 决定 pass / denoise / resample / ai 及跳过原因；AI 模式无 ncnn 运行时，`enhance_service` 以 Lanczos3 2x 兜底并置 `aiFallback`。
+
+## 已知限制（首次真机编译时请留意）
+
+1. 本仓库在没有 DevEco Studio / hvigor 的环境中编写，`.ets` 与 `cpp/` 未经编译验证；首次打开请先 `Build → Clean` 再运行，按报错修正少量 ArkTS 严格模式问题（如 `@Builder` 回调参数、`onCreate` 中 `context` 类型）。
+2. `EntryAbility.onWindowStageCreate` 中数据库初始化是异步的，首屏若立即查询需要依赖 `Index.onPageShow` 重新加载（已这样处理）。
+3. 图片解码使用 `image.createImageSource(ArrayBuffer)`、`readPixelsToBuffer`、`createPixelMapSync`，需要 API 12 的 ImageKit；若 SDK 版本差异导致签名不同，按提示调整。
+4. WebDAV 密码保存在应用沙箱 Preferences 中（明文，仅本机可读）；生产使用建议改为 Asset Store Kit 或加密存储。
+5. 仅浅色主题；`Slider` 的滚动动画时长目前只保存不驱动滚动。
+
+## 调试
+
+- 单元测试（Node）：仓库根目录 `node tools/run_tests.mjs`。
+- 日志：`hilog`；同步失败信息显示在「同步设置」页的状态文本。

@@ -1,0 +1,23 @@
+# reference material / scratch (not part of the product)
+/ref/
+/tmp/
+/scripts/
+*.log
+
+# test build output
+/tools/.build/
+
+# HarmonyOS build outputs
+harmony/build/
+harmony/.hvigor/
+harmony/.idea/
+harmony/oh_modules/
+harmony/entry/build/
+harmony/entry/.preview/
+harmony/entry/oh_modules/
+harmony/local.properties
+harmony/**/build/
+oh_modules/
+*.hap
+*.har
+*.hsp
