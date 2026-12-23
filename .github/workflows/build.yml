@@ -85,11 +85,14 @@ jobs:
           cache: true
 
       - name: 验证工具链
+        working-directory: harmony
         run: |
           hvigorw -v
           ohpm -v
           node -v
           java -version
+          echo "--- SDK dirs ---"
+          ls "${HOS_SDK_HOME:-$HOME/ohos-sdk/command-line-tools/sdk}" 2>/dev/null || true
 
       - name: 配置仓库镜像并安装 ohpm 依赖
         working-directory: harmony
