@@ -1,0 +1,15 @@
+{
+  "upstream": {
+    "repo": "ruzhe85/MihonSY",
+    "branch": "master",
+    "versionName": "1.4.0",
+    "versionCode": 13,
+    "commit": "522a10a5168ad09df802f2ea5c25373249ab7d54",
+    "syncedAt": "2026-12-23T15:05:00.000Z"
+  },
+  "harmony": {
+    "versionName": "1.4.0-harmony.1",
+    "versionCode": 1140001,
+    "revision": 1
+  }
+}

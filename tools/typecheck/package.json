@@ -1,0 +1,11 @@
+{
+  "name": "mihonsy-harmony-typecheck",
+  "private": true,
+  "description": "Static type-check harness for the non-UI HarmonyOS service layer using stub @kit modules.",
+  "scripts": {
+    "check": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "typescript": "5.4.5"
+  }
+}

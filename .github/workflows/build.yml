@@ -1,0 +1,199 @@
+name: Build HAP
+
+# 触发方式：
+#   - push 到 main（含上游同步机器人的版本号提交）→ 测试 + 编译 + 签名（若配置了 Secrets）+ 发布 GitHub Release
+#   - 推送 v* 标签 / 手动运行（release=true）→ 同上
+#   - Pull Request → 只跑单测、类型检查与编译，不发布
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - 'README.md'
+      - 'harmony/README.md'
+      - 'NOTICE'
+      - '.gitignore'
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      release:
+        description: '构建完成后创建/更新 GitHub Release'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: 单测 / 类型检查 / 版本一致性
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 纯 TS 核心单测
+        run: node tools/run_tests.mjs
+
+      - name: 版本号与上游锁文件一致性
+        run: node tools/upstream_sync.mjs verify
+
+      - name: 服务层 TypeScript 静态检查（@kit 桩）
+        working-directory: tools/typecheck
+        run: |
+          npm ci --no-audit --no-fund
+          npm run check
+
+  build-hap:
+    name: 编译 release HAP（arm64-v8a）
+    needs: test
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.collect.outputs.version }}
+      signed: ${{ steps.sign.outputs.signed }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: 安装 Linux 构建依赖（纹理压缩 libGL）
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1-mesa-dev
+
+      # 使用社区免登录镜像获取华为官方 Command Line Tools（内含 HarmonyOS SDK / NDK / hvigorw / ohpm / hap-sign-tool）。
+      # 可通过仓库 Variables 的 OHOS_CLT_VERSION 覆盖版本，例如 5.0.13.200、6.1.1.280、26.0.1.450。
+      # 注意：26.0.0+ 需要 JDK 21，如需升级请同时把上面的 java-version 改为 '21'。
+      - name: 准备 HarmonyOS Command Line Tools
+        uses: ErBWs/setup-ohos@v2
+        with:
+          version: ${{ vars.OHOS_CLT_VERSION || '5.0.13.200' }}
+          cache: true
+
+      - name: 验证工具链
+        run: |
+          hvigorw -v
+          ohpm -v
+          node -v
+          java -version
+
+      - name: 配置仓库镜像并安装 ohpm 依赖
+        working-directory: harmony
+        run: |
+          npm config set registry https://repo.huaweicloud.com/repository/npm/
+          npm config set "@ohos:registry" https://repo.harmonyos.com/npm/
+          ohpm config set registry https://ohpm.openharmony.cn/ohpm/
+          ohpm install --all
+
+      - name: 编译 release HAP（未签名）
+        working-directory: harmony
+        env:
+          NODE_OPTIONS: --max-old-space-size=10240
+        run: |
+          hvigorw clean --no-daemon
+          hvigorw assembleHap --mode module -p product=default -p buildMode=release --no-daemon --no-incremental
+
+      - name: 收集产物与版本信息
+        id: collect
+        run: |
+          VERSION=$(node -e "console.log(require('./upstream.lock.json').harmony.versionName)")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          mkdir -p dist
+          HAP=$(find harmony/entry/build -type f -name '*.hap' | head -n 1)
+          if [ -z "$HAP" ]; then
+            echo "::error::未找到 HAP 产物，以下为构建目录内容："
+            find harmony/entry/build -maxdepth 7 -type f 2>/dev/null | head -80 || true
+            exit 1
+          fi
+          echo "unsigned HAP: $HAP"
+          cp "$HAP" "dist/MihonSY-harmony-${VERSION}-release-unsigned.hap"
+          echo "unsigned=dist/MihonSY-harmony-${VERSION}-release-unsigned.hap" >> "$GITHUB_OUTPUT"
+
+      - name: 签名 HAP（配置了签名 Secrets 时）
+        id: sign
+        env:
+          HAP_SIGN_P12_B64: ${{ secrets.HAP_SIGN_P12_B64 }}
+          HAP_SIGN_CER_B64: ${{ secrets.HAP_SIGN_CER_B64 }}
+          HAP_SIGN_P7B_B64: ${{ secrets.HAP_SIGN_P7B_B64 }}
+          HAP_SIGN_KEY_PWD: ${{ secrets.HAP_SIGN_KEY_PWD }}
+          HAP_SIGN_STORE_PWD: ${{ secrets.HAP_SIGN_STORE_PWD }}
+          HAP_SIGN_ALIAS: ${{ secrets.HAP_SIGN_ALIAS }}
+        run: |
+          if [ -z "${HAP_SIGN_P12_B64}" ] || [ -z "${HAP_SIGN_CER_B64}" ] || [ -z "${HAP_SIGN_P7B_B64}" ]; then
+            echo "::notice::未配置签名 Secrets（HAP_SIGN_*），本次仅产出未签名 HAP；真实设备安装前请按 docs/publish-and-build.md 配置签名。"
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          OUT="dist/MihonSY-harmony-${{ steps.collect.outputs.version }}-release-signed.hap"
+          bash tools/sign_hap.sh "${{ steps.collect.outputs.unsigned }}" "$OUT"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - name: 生成校验和
+        run: |
+          cd dist
+          sha256sum *.hap | tee SHA256SUMS.txt
+
+      - name: 生成发布说明
+        run: node tools/upstream_sync.mjs notes --out dist/release_notes.md --signed "${{ steps.sign.outputs.signed }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hap-dist
+          path: dist/*
+          retention-days: 30
+          if-no-files-found: error
+
+  release:
+    name: 发布 GitHub Release
+    needs: [test, build-hap]
+    if: |
+      needs.build-hap.result == 'success' &&
+      (startsWith(github.ref, 'refs/tags/v') ||
+       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'workflow_dispatch' && inputs.release != false && inputs.release != 'false'))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: hap-dist
+          path: dist
+
+      - name: 创建或更新 Release（标签 v<版本>）
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(node -e "console.log(require('./upstream.lock.json').harmony.versionName)")
+          TAG="v${VERSION}"
+          ls -l dist
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.hap dist/SHA256SUMS.txt dist/release_notes.md --clobber
+            gh release edit "$TAG" --title "MihonSY Harmony ${VERSION}" --notes-file dist/release_notes.md
+          else
+            gh release create "$TAG" dist/*.hap dist/SHA256SUMS.txt dist/release_notes.md \
+              --target "$GITHUB_SHA" \
+              --title "MihonSY Harmony ${VERSION}" \
+              --notes-file dist/release_notes.md
+          fi
+          echo "Release: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${TAG}" >> "$GITHUB_STEP_SUMMARY"

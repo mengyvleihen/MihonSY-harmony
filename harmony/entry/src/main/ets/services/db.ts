@@ -22,6 +22,7 @@ export interface DbChapter {
   pageCount: number;
   sourceOrder: number;
   downloaded: boolean;
+  progressUpdatedAt: number;
 }
 
 export interface HistoryRow {
@@ -389,6 +390,7 @@ function mapChapterRow(rs: relationalStore.ResultSet): DbChapter {
     pageCount: n(rs, 'page_count'),
     sourceOrder: n(rs, 'source_order'),
     downloaded: n(rs, 'downloaded') !== 0,
+    progressUpdatedAt: n(rs, 'progress_updated_at'),
   };
 }
 

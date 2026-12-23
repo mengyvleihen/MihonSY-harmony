@@ -50,6 +50,7 @@
 | 滚动动画 0–1000 ms | 🟡 | 设置项存储与 clamp 已实现；列表滚动当前使用系统默认动画，时长尚未接入 `scrollBy` 动画参数 |
 | 原始分辨率（条漫 1:1 像素） | ✅ | 页面按像素宽高计算显示高度，不做额外压缩（默认开启） |
 | 预载（页/屏）与下一话首屏预载 | ✅ | `planPreload` / `shouldPreloadNextChapter`；下一话只预取页列表与首图 |
+| 阅读器画面滤镜（亮度 / 对比度 / 伽马 / 自定义屏幕亮度） | ❌ | 上游 v1.4.0 新增，鸿蒙阅读器尚未移植（见 `upstream-changes.md`） |
 | 深度裁边、双页、手势缩放、阅读菜单 | ❌ | 未实现 |
 | 章节切换与进度保存 | ✅ | 顶部上一话/下一话、恢复上次页码、到末页自动标记已读 |
 
@@ -85,7 +86,7 @@
 
 ## 6. 测试覆盖
 
-`node tools/run_tests.mjs` → 7 个测试文件全部通过：
+`node tools/run_tests.mjs` → 8 个测试文件全部通过：
 
 - `extension_index.test.ts`：真实 keiyoushi `index.pb`（1743 扩展）与 copymanga `index.min.json`（5 扩展）
 - `html_dom.test.ts`：容错 HTML 解析、实体解码、CSS 选择器子集与属性操作符
@@ -94,5 +95,23 @@
 - `sync_core.test.ts`：账本/墓碑、书签/进度/历史合并、分节位编码、触发器、WebDAV 辅助
 - `copymanga.test.ts`：拷贝漫画 URL、请求头、映射与分页
 - `text_backup.test.ts`：URL/章节号/自然排序/进度文案/日期、备份与 CSV
+- `upstream_sync.test.ts`：上游版本解析、鸿蒙版本号映射、更新日志摘录、改动文件分类、同步计划、版本常量生成
 
-未覆盖（需真机/IDE）：`services/*` 的 ArkTS-RDB/HTTP/文件实现、全部 `.ets` 页面、`cpp/enhance.cpp`。
+另有两项不依赖鸿蒙 SDK 的静态门禁，已接入 CI：
+
+- `node tools/upstream_sync.mjs verify`：`app.json5` / `oh-package.json5` / `core/version.ts` / `upstream.lock.json` 版本一致。
+- `cd tools/typecheck && npm ci && npm run check`：用 `@kit` 模块桩对 `services/*.ts`、`components/nav.ts` 做 `tsc` 类型检查（0 错误）。
+
+未覆盖（需真机/IDE 或云端 CI）：`services/*` 的 ArkTS-RDB/HTTP/文件实现运行时行为、全部 `.ets` 页面、`cpp/enhance.cpp` 编译与真机表现、工作流实际执行。
+
+## 7. 构建、发布与上游同步
+
+| 能力 | 状态 | 说明 |
+| --- | --- | --- |
+| GitHub Actions 云编译 HAP | ✅（未在本环境实跑） | `.github/workflows/build.yml`：单测/类型检查 → CLT 编译 → 收集产物 → 可选签名 → Release |
+| HAP 签名脚本 | ✅（未在本环境实跑） | `tools/sign_hap.sh` + 6 个 `HAP_SIGN_*` Secrets；`hap-sign-tool.jar sign-app` |
+| 上游版本自动跟踪 | ✅（未在本环境实跑） | `.github/workflows/upstream-sync.yml` + `tools/upstream_sync.mjs`；每日 06:17（北京时间）检查，自动 bump `X.Y.Z-harmony.N` |
+| 移植清单自动生成 | ✅ | `tools/upstream_map.json` 把上游改动路径映射到鸿蒙模块；输出 `docs/upstream-changes.md`、`tmp/porting_issue.md` 与 issue |
+| 上游更新自动出包 | ✅（受 GITHUB_TOKEN 限制已显式派发） | sync 推送后 `gh workflow run build.yml`，产出并更新 Release `v<版本>` |
+| 语义自动移植（Kotlin→ArkTS） | ❌ | 人工按 issue 清单完成；纯逻辑先写 `core/*.ts` + 单测 |
+| 上架用 `.app` 包 | 🟡 | 文档给出 `assembleApp` 思路，CI 默认只构建 HAP |

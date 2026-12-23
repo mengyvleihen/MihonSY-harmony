@@ -1,6 +1,6 @@
 # harmony/ — HarmonyOS NEXT 工程说明
 
-用 DevEco Studio 5.0+（API 12）打开本目录。bundleName `eu.kanade.mihonsy`，versionName `1.2.1`，versionCode `1002001`。
+用 DevEco Studio 5.0+（API 12）打开本目录。bundleName `eu.kanade.mihonsy`，versionName `1.4.0-harmony.1`，versionCode `1140001`（均以 `upstream.lock.json` 为准，由 `tools/upstream_sync.mjs` 自动更新）。
 
 ## 模块与文件
 
@@ -45,9 +45,16 @@ entry/src/main/ets/
 - **同步**：`sync_service` 以 `core/sync_core.ts` 的合并规则读写 WebDAV 上的 4 个 JSON 文件；书签账本在成功推送后写 `sync_ledger` 表；历史清空时间存于偏好 `history_cleared_at`。
 - **增强策略**：`selectEnhancePlan` 决定 pass / denoise / resample / ai 及跳过原因；AI 模式无 ncnn 运行时，`enhance_service` 以 Lanczos3 2x 兜底并置 `aiFallback`。
 
+## 云端构建与发布
+
+- `.github/workflows/build.yml`：单测 + 类型检查 + 用 Command Line Tools 云编译 release HAP（arm64-v8a）+ 可选签名 + GitHub Release。
+- `.github/workflows/upstream-sync.yml`：每天检查上游 `ruzhe85/MihonSY`，自动 bump 版本、生成 `docs/upstream-changes.md` 与移植 issue 并派发构建。
+- 签名材料与 Secrets 名称、安装步骤见仓库根目录 `docs/publish-and-build.md`。
+- 本机校验：`node tools/run_tests.mjs`、`node tools/upstream_sync.mjs verify`、`cd tools/typecheck && npm ci && npm run check`。
+
 ## 已知限制（首次真机编译时请留意）
 
-1. 本仓库在没有 DevEco Studio / hvigor 的环境中编写，`.ets` 与 `cpp/` 未经编译验证；首次打开请先 `Build → Clean` 再运行，按报错修正少量 ArkTS 严格模式问题（如 `@Builder` 回调参数、`onCreate` 中 `context` 类型）。
+1. 本仓库在没有 DevEco Studio / hvigor 的环境中编写，`.ets` 与 `cpp/` 未经真实编译验证（服务层 `.ts` 已通过带 `@kit` 桩的 `tsc` 检查）；首次打开/云端构建请先看日志，按报错修正少量 ArkTS 严格模式问题（如 `@Builder` 回调参数、`onCreate` 中 `context` 类型）。
 2. `EntryAbility.onWindowStageCreate` 中数据库初始化是异步的，首屏若立即查询需要依赖 `Index.onPageShow` 重新加载（已这样处理）。
 3. 图片解码使用 `image.createImageSource(ArrayBuffer)`、`readPixelsToBuffer`、`createPixelMapSync`，需要 API 12 的 ImageKit；若 SDK 版本差异导致签名不同，按提示调整。
 4. WebDAV 密码保存在应用沙箱 Preferences 中（明文，仅本机可读）；生产使用建议改为 Asset Store Kit 或加密存储。
@@ -55,5 +62,7 @@ entry/src/main/ets/
 
 ## 调试
 
-- 单元测试（Node）：仓库根目录 `node tools/run_tests.mjs`。
+- 单元测试（Node）：仓库根目录 `node tools/run_tests.mjs`（8 个测试文件）。
+- 服务层类型检查：`cd tools/typecheck && npm ci && npm run check`。
+- 上游同步：`node tools/upstream_sync.mjs check|apply|verify|notes`。
 - 日志：`hilog`；同步失败信息显示在「同步设置」页的状态文本。

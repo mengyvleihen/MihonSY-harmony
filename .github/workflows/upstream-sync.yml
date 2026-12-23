@@ -1,0 +1,100 @@
+name: Upstream sync
+
+# 每天检查一次上游 ruzhe85/MihonSY：
+#   有新版本或新提交 → 自动更新鸿蒙版本号（版本名与 versionCode）、生成移植清单（docs/upstream-changes.md）、
+#   跑单测、提交到 main、开/更新移植 issue，并主动派发 Build HAP 工作流出包。
+# 注意：用 GITHUB_TOKEN 推送的提交不会自动触发 push 工作流，所以这里显式 `gh workflow run build.yml`。
+on:
+  schedule:
+    - cron: '17 22 * * *' # 每天 22:17 UTC = 北京时间 06:17
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '只检查与生成（不提交、不开 issue、不触发构建）'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  issues: write
+  actions: write
+
+concurrency:
+  group: upstream-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    env:
+      # 兼容 workflow_dispatch 的布尔输入与手工 -f dry_run=true 的字符串输入
+      DRY_RUN: ${{ inputs.dry_run == true || inputs.dry_run == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 检查上游是否有更新
+        id: check
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node tools/upstream_sync.mjs check
+
+      - name: 更新鸿蒙版本号并生成移植清单
+        if: steps.check.outputs.has_update == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          node tools/upstream_sync.mjs apply \
+            --upstream-version "${{ steps.check.outputs.upstream_version }}" \
+            --upstream-code "${{ steps.check.outputs.upstream_code }}" \
+            --upstream-commit "${{ steps.check.outputs.upstream_commit }}"
+
+      - name: 提交前跑单测与版本校验
+        if: steps.check.outputs.has_update == 'true'
+        run: |
+          node tools/run_tests.mjs
+          node tools/upstream_sync.mjs verify
+
+      - name: 提交版本号与移植清单
+        if: steps.check.outputs.has_update == 'true' && env.DRY_RUN != 'true'
+        run: |
+          git config user.name "mihonsy-sync-bot"
+          git config user.email "mihonsy-sync-bot@users.noreply.github.com"
+          git add harmony/AppScope/app.json5 \
+                  harmony/entry/oh-package.json5 \
+                  harmony/entry/src/main/ets/core/version.ts \
+                  upstream.lock.json \
+                  docs/upstream-changes.md
+          if git diff --cached --quiet; then
+            echo "没有可提交的变更"
+            exit 0
+          fi
+          git commit -m "chore(sync): 跟进上游 MihonSY v${{ steps.check.outputs.upstream_version }} → ${{ steps.check.outputs.harmony_version }}"
+          git push origin HEAD:main
+
+      - name: 开/更新移植清单 issue
+        if: steps.check.outputs.has_update == 'true' && env.DRY_RUN != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh label create upstream-sync --color 1f6feb --description "上游 MihonSY 更新与鸿蒙移植清单" 2>/dev/null || true
+          TITLE="$(cat tmp/porting_issue_title.txt)"
+          EXISTING="$(gh issue list --label upstream-sync --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --body-file tmp/porting_issue.md
+          else
+            gh issue create --title "$TITLE" --label upstream-sync --body-file tmp/porting_issue.md
+          fi
+
+      - name: 派发 Build HAP 工作流出新包
+        if: steps.check.outputs.has_update == 'true' && env.DRY_RUN != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run build.yml --ref main -f release=true

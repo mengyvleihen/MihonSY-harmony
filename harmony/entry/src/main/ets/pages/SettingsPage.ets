@@ -16,6 +16,7 @@ import {
 import { backupDir, createBackupFile, createLibraryCsvFile, readBackupFile, restoreBackup } from '../services/backup_service';
 import { COPY_RESOLUTION_OPTIONS, COPY_LATEST_UPDATE, COPY_LATEST_NEW_BOOKS } from '../sources/copymanga';
 import { back } from '../components/nav';
+import { APP_VERSION_CODE, APP_VERSION_NAME, UPSTREAM_VERSION_NAME } from '../core/version';
 
 @Entry
 @Component
@@ -318,7 +319,7 @@ struct SettingsPage {
           }
 
           this.sectionTitle('关于与兼容性')
-          Text('MihonSY Harmony 1.2.1（versionCode 1002001），基于 MihonSY / TachiyomiSY 1.2.1。\n• 原生运行时：拷贝漫画（copymanga-copy20 1.6.90 的 ArkTS 移植）\n• 规则运行时：MHSR 声明式规则（HTML/JSON 抓取）\n• Android APK 扩展：可安装归档并查看来源，但纯血鸿蒙不运行 ART，JVM 扩展宿主尚未启用\n• 跨端同步格式：mihonsy-harmony/1 JSON（与 Android 的 protobuf 同步文件暂不互通）\n• .tachibk 备份暂不支持导入，请使用 JSON 备份或 CSV 导出')
+          Text('MihonSY Harmony ' + APP_VERSION_NAME + '（versionCode ' + String(APP_VERSION_CODE) + '），基于 MihonSY / TachiyomiSY ' + UPSTREAM_VERSION_NAME + '。\n• 原生运行时：拷贝漫画（copymanga-copy20 1.6.90 的 ArkTS 移植）\n• 规则运行时：MHSR 声明式规则（HTML/JSON 抓取）\n• Android APK 扩展：可安装归档并查看来源，但纯血鸿蒙不运行 ART，JVM 扩展宿主尚未启用\n• 跨端同步格式：mihonsy-harmony/1 JSON（与 Android 的 protobuf 同步文件暂不互通）\n• .tachibk 备份暂不支持导入，请使用 JSON 备份或 CSV 导出')
             .fontSize(11)
             .fontColor('#888888')
             .width('100%')

@@ -1,0 +1,15 @@
+MihonSY Harmony
+Copyright (c) MihonSY Harmony port contributors
+
+This product is a HarmonyOS NEXT (ArkTS/ArkUI) port of MihonSY
+(https://github.com/ruzhe85/MihonSY), which is based on TachiyomiSY
+(https://github.com/jobobby04/TachiyomiSY) and Mihon
+(https://github.com/mihonapp/mihon). The Android/Kotlin implementation of
+those projects is licensed under the Apache License, Version 2.0; see LICENSE.
+
+Extension repository indexes (keiyoushi/extensions repo/index.pb and
+LittleSurvival/copymanga-copy20 repo/index.min.json) are fetched at runtime
+from their respective repositories; no third-party extension code is bundled.
+
+HarmonyOS is a trademark of Huawei Technologies Co., Ltd. This project is not
+affiliated with or endorsed by Huawei.

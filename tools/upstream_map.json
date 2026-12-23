@@ -1,0 +1,166 @@
+{
+  "comment": "Maps upstream ruzhe85/MihonSY changed files to the Harmony modules that mirror them. First matching area wins.",
+  "ignore": [
+    ".github/",
+    "i18n/",
+    "i18n-sy/",
+    "*.md",
+    "gradle/",
+    "gradlew",
+    "gradlew.bat",
+    "app/src/main/res/values/",
+    "app/src/main/res/values-*/",
+    "app/src/main/res/xml/",
+    "app/src/test/",
+    "app/src/androidTest/",
+    "**/*.md",
+    "**/*.png",
+    "**/*.webp",
+    "**/*.xml"
+  ],
+  "areas": [
+    {
+      "name": "同步（WebDAV / 轻通道 / 触发器 / 账本）",
+      "match": [
+        "app/src/main/java/eu/kanade/tachiyomi/data/sync/",
+        "app/src/main/java/eu/kanade/domain/sync/",
+        "app/src/main/java/eu/kanade/presentation/more/settings/screen/data/SyncTriggerOptionsScreen.kt"
+      ],
+      "harmony": [
+        "harmony/entry/src/main/ets/core/sync_core.ts",
+        "harmony/entry/src/main/ets/services/sync_service.ts",
+        "harmony/entry/src/main/ets/pages/SyncPage.ets",
+        "harmony/entry/src/main/ets/services/db.ts"
+      ],
+      "note": "先移植纯逻辑到 sync_core.ts 并补 tools/tests/sync_core.test.ts，再接 sync_service。"
+    },
+    {
+      "name": "图像增强 / 条漫 / 阅读器",
+      "match": [
+        "app/src/main/java/eu/kanade/tachiyomi/util/MihonSyEnhancer.kt",
+        "app/src/main/java/eu/kanade/tachiyomi/util/EnhanceBurst.kt",
+        "app/src/main/java/eu/kanade/tachiyomi/util/EnhanceTimings.kt",
+        "app/src/main/java/eu/kanade/tachiyomi/ui/reader/",
+        "app/src/main/java/eu/kanade/presentation/reader/",
+        "app/src/main/java/eu/kanade/domain/reader/"
+      ],
+      "harmony": [
+        "harmony/entry/src/main/ets/core/enhance_policy.ts",
+        "harmony/entry/src/main/ets/core/models.ts",
+        "harmony/entry/src/main/ets/services/enhance_service.ts",
+        "harmony/entry/src/main/ets/pages/ReaderPage.ets",
+        "harmony/entry/src/main/ets/pages/EnhancementPage.ets",
+        "harmony/entry/src/main/cpp/enhance.cpp"
+      ],
+      "note": "策略变化进 enhance_policy.ts（可单测）；像素算法变化需同步改 cpp/enhance.cpp。"
+    },
+    {
+      "name": "备份 / 恢复",
+      "match": [
+        "app/src/main/java/eu/kanade/tachiyomi/data/backup/"
+      ],
+      "harmony": [
+        "harmony/entry/src/main/ets/core/backup_core.ts",
+        "harmony/entry/src/main/ets/services/backup_service.ts"
+      ],
+      "note": "备份 schema 变化需同时评估 Android .tachibk / protobuf 兼容（当前仅 JSON 信封）。"
+    },
+    {
+      "name": "扩展 / 来源 / 仓库",
+      "match": [
+        "app/src/main/java/eu/kanade/tachiyomi/extension/",
+        "app/src/main/java/eu/kanade/domain/extension/",
+        "app/src/main/java/eu/kanade/tachiyomi/data/extension/",
+        "app/src/main/java/eu/kanade/tachiyomi/data/source/",
+        "source-api/"
+      ],
+      "harmony": [
+        "harmony/entry/src/main/ets/core/extension_index.ts",
+        "harmony/entry/src/main/ets/core/rule_engine.ts",
+        "harmony/entry/src/main/ets/services/repo_service.ts",
+        "harmony/entry/src/main/ets/services/source_service.ts",
+        "harmony/entry/src/main/ets/pages/ExtensionsPage.ets"
+      ]
+    },
+    {
+      "name": "数据库 / 迁移",
+      "match": [
+        "app/src/main/java/eu/kanade/tachiyomi/data/database/",
+        "app/src/main/java/eu/kanade/tachiyomi/data/database/migration/"
+      ],
+      "harmony": [
+        "harmony/entry/src/main/ets/services/db.ts"
+      ],
+      "note": "鸿蒙端使用 RDB（mihonsy.db），schema 变更需自带 ALTER TABLE 迁移。"
+    },
+    {
+      "name": "书架 / 章节 / 历史 / 下载",
+      "match": [
+        "app/src/main/java/eu/kanade/tachiyomi/data/library/",
+        "app/src/main/java/eu/kanade/domain/library/",
+        "app/src/main/java/eu/kanade/domain/chapter/",
+        "app/src/main/java/eu/kanade/tachiyomi/data/history/",
+        "app/src/main/java/eu/kanade/tachiyomi/data/download/",
+        "app/src/main/java/eu/kanade/tachiyomi/ui/library/",
+        "app/src/main/java/eu/kanade/tachiyomi/ui/history/",
+        "app/src/main/java/eu/kanade/tachiyomi/ui/updates/"
+      ],
+      "harmony": [
+        "harmony/entry/src/main/ets/services/library_service.ts",
+        "harmony/entry/src/main/ets/services/page_service.ts",
+        "harmony/entry/src/main/ets/components/LibraryView.ets",
+        "harmony/entry/src/main/ets/components/HistoryView.ets",
+        "harmony/entry/src/main/ets/components/UpdatesView.ets",
+        "harmony/entry/src/main/ets/pages/MangaPage.ets"
+      ]
+    },
+    {
+      "name": "设置 / 偏好",
+      "match": [
+        "app/src/main/java/eu/kanade/domain/preferences/",
+        "app/src/main/java/eu/kanade/presentation/more/settings/",
+        "app/src/main/java/eu/kanade/tachiyomi/data/preference/"
+      ],
+      "harmony": [
+        "harmony/entry/src/main/ets/services/prefs.ts",
+        "harmony/entry/src/main/ets/pages/SettingsPage.ets",
+        "harmony/entry/src/main/ets/core/models.ts"
+      ]
+    },
+    {
+      "name": "应用外壳 / 导航 / 构建配置",
+      "match": [
+        "app/src/main/java/eu/kanade/tachiyomi/ui/main/",
+        "app/src/main/java/eu/kanade/presentation/main/",
+        "app/src/main/java/eu/kanade/tachiyomi/ui/base/",
+        "app/src/main/AndroidManifest.xml",
+        "app/build.gradle.kts",
+        "build.gradle.kts",
+        "settings.gradle.kts"
+      ],
+      "harmony": [
+        "harmony/entry/src/main/ets/entryability/EntryAbility.ets",
+        "harmony/entry/src/main/ets/pages/Index.ets",
+        "harmony/entry/src/main/ets/components/nav.ts",
+        "harmony/entry/src/main/module.json5",
+        "harmony/build-profile.json5"
+      ],
+      "note": "版本号由脚本自动更新；其余构建/入口变化需人工核对。"
+    },
+    {
+      "name": "本地漫画 / 其他阅读源",
+      "match": [
+        "source-local/",
+        "app/src/main/java/eu/kanade/tachiyomi/data/source/local/",
+        "core-metadata/"
+      ],
+      "harmony": [],
+      "note": "鸿蒙端暂未实现本地漫画（CBZ/文件夹）与元数据抓取。"
+    }
+  ],
+  "fallback": {
+    "name": "其他（未映射，需人工判断）",
+    "harmony": [],
+    "note": "不在映射表中的文件需要人工判断是否影响鸿蒙端。"
+  }
+}

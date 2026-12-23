@@ -5,6 +5,7 @@ import { UpdatesView } from '../components/UpdatesView';
 import { openPage } from '../components/nav';
 import { onSyncEvent, describeSyncState } from '../services/sync_service';
 import { createBackupFile, createLibraryCsvFile } from '../services/backup_service';
+import { APP_VERSION_CODE, APP_VERSION_NAME, UPSTREAM_VERSION_NAME } from '../core/version';
 
 interface MenuEntry {
   title: string;
@@ -77,7 +78,7 @@ struct Index {
       Text('我的').fontSize(22).fontWeight(FontWeight.Bold).fontColor('#1A1A1A')
         .width('100%')
         .padding({ left: 16, top: 12, bottom: 4 })
-      Text('MihonSY Harmony · 1.2.1 (11)')
+      Text('MihonSY Harmony · ' + APP_VERSION_NAME + ' (' + String(APP_VERSION_CODE) + ')  ·  上游 MihonSY ' + UPSTREAM_VERSION_NAME)
         .fontSize(12)
         .fontColor('#888888')
         .width('100%')

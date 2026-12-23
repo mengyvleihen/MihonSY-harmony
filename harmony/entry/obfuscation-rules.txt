@@ -1,0 +1,18 @@
+# ArkGuard obfuscation rules for release builds.
+# Obfuscation is disabled in entry/build-profile.json5 (release > arkOptions.obfuscation.enable = false);
+# these keep rules are still listed so enabling obfuscation later does not break the NAPI boundary or
+# the JSON sync/backup wire formats.
+-keep-global-name
+resample
+denoise
+areaDownscale
+-keep-property-name
+filename
+status
+additions
+deletions
+versionName
+versionCode
+commit
+syncedAt
+revision
