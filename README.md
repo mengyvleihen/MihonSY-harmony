@@ -77,7 +77,7 @@ cd tools/typecheck && npm ci && npm run check     # 服务层 .ts 静态检查�
 在仓库 Secrets 配置 `HAP_SIGN_*` 后会自动产出**已签名**、可直接 `hdc install` 的 HAP。
 完整步骤（建仓、推送、AGC 签名材料、安装）见 **[docs/publish-and-build.md](docs/publish-and-build.md)**。
 
-### 3. 云端构建 HAP（本地 DevEco Studio）
+### 3. 本地构建 HAP（DevEco Studio）
 
 用 **DevEco Studio 5.0+（API 12 / HarmonyOS NEXT）** 打开 `harmony/` 目录：
 
