@@ -109,11 +109,15 @@ export function parseAppJson5Versions(text) {
 
 /** Replaces versionCode / versionName in AppScope/app.json5 text, preserving formatting. */
 export function replaceAppJson5Versions(text, versionName, versionCode) {
-  const out = text
-    .replace(/("versionCode"\s*:\s*)\d+/, `$1${versionCode}`)
-    .replace(/("versionName"\s*:\s*")[^"]*(")/, `$1${versionName}$2`);
-  if (out === text) throw new Error('app.json5 中没有找到 versionCode / versionName，无法替换');
-  return out;
+  const codeRe = /("versionCode"\s*:\s*)\d+/;
+  const nameRe = /("versionName"\s*:\s*")[^"]*(")/;
+  if (!codeRe.test(text) || !nameRe.test(text)) {
+    throw new Error('app.json5 中没有找到 versionCode / versionName，无法替换');
+  }
+  // Presence is checked on the input, so an idempotent run (same values) is not treated as a missing field.
+  return text
+    .replace(codeRe, `$1${versionCode}`)
+    .replace(nameRe, `$1${versionName}$2`);
 }
 
 /** Renders the auto-generated ArkTS version constants module. */
@@ -131,9 +135,12 @@ export const UPSTREAM_VERSION_CODE = ${info.upstreamVersionCode};
 
 /** Replaces the `version` field in a package json5 file. */
 export function replacePackageVersion(text, version) {
-  const out = text.replace(/("version"\s*:\s*")[^"]*(")/, `$1${version}$2`);
-  if (out === text) throw new Error('oh-package.json5 中没有找到 version 字段，无法替换');
-  return out;
+  const re = /("version"\s*:\s*")[^"]*(")/;
+  if (!re.test(text)) {
+    throw new Error('oh-package.json5 中没有找到 version 字段，无法替换');
+  }
+  // Same-version upstream commits keep the version string unchanged; only a missing field is an error.
+  return text.replace(re, `$1${version}$2`);
 }
 
 function globToRegExp(glob) {

@@ -10,6 +10,7 @@ import {
   computeSyncPlan,
   renderChangeSection,
   renderVersionModule,
+  replacePackageVersion,
 } from '../upstream_sync.mjs';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -130,6 +131,26 @@ const section = renderChangeSection(
 eq(section.includes('## 1.5.0-harmony.1（上游 v1.5.0 / code 14）'), true, 'render section title');
 eq(section.includes('[ ] 待核对/移植'), true, 'render checklist boxes');
 eq(section.includes('`aaaaaaaaaa` → `cccccccccc`'), true, 'render commit range');
+
+// Same-version upstream commits (revision bump only) keep entry/oh-package.json5 and app.json5 version values
+// unchanged; replacing them must be a no-op instead of throwing "field not found".
+{
+  const pkg = '{\n  "name": "entry",\n  "version": "1.4.0"\n}\n';
+  eq(replacePackageVersion(pkg, '1.4.0'), pkg, 'replacePackageVersion same value is a no-op');
+  eq(replacePackageVersion(pkg, '1.5.0').includes('"version": "1.5.0"'), true, 'replacePackageVersion bumps');
+  let threw = false;
+  try {
+    replacePackageVersion('{ "name": "x" }', '1.4.0');
+  } catch {
+    threw = true;
+  }
+  eq(threw, true, 'replacePackageVersion missing field throws');
+
+  const app = '{\n  "app": {\n    "versionCode": 1140001,\n    "versionName": "1.4.0-harmony.1"\n  }\n}\n';
+  eq(replaceAppJson5Versions(app, '1.4.0-harmony.1', 1140001), app, 'replaceAppJson5Versions same values is a no-op');
+  const bumped = replaceAppJson5Versions(app, '1.4.0-harmony.2', 1140002);
+  eq(bumped.includes('"versionCode": 1140002') && bumped.includes('"versionName": "1.4.0-harmony.2"'), true, 'replaceAppJson5Versions bumps');
+}
 
 const versionTs = renderVersionModule({
   harmonyVersionName: '1.4.0-harmony.1',
