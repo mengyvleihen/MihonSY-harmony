@@ -51,8 +51,8 @@ export async function fetchPixel(url: string, referer: string): Promise<image.Pi
 export struct NetImage {
   @Prop url: string = '';
   @Prop referer: string = '';
-  @Prop imgWidth: string = '100%';
-  @Prop imgHeight: string = '100%';
+  @Prop imgWidth: Length = '100%';
+  @Prop imgHeight: Length = '100%';
   @Prop imgRadius: number = 8;
   @State pix: image.PixelMap | undefined = undefined;
   @State failed: boolean = false;

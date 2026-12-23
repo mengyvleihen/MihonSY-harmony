@@ -24,7 +24,7 @@ const MENU: MenuEntry[] = [
 @Entry
 @Component
 struct Index {
-  @State tabIndex: number = 0;
+  @State tabIdx: number = 0;
   @State tick: number = 0;
   @State syncLine: string = '';
   @State backupLine: string = '';
@@ -64,8 +64,8 @@ struct Index {
     Column() {
       Text(title)
         .fontSize(13)
-        .fontWeight(this.tabIndex === index ? FontWeight.Bold : FontWeight.Normal)
-        .fontColor(this.tabIndex === index ? '#E5484D' : '#888888')
+        .fontWeight(this.tabIdx === index ? FontWeight.Bold : FontWeight.Normal)
+        .fontColor(this.tabIdx === index ? '#E5484D' : '#888888')
     }
     .width('100%')
     .height('100%')
@@ -156,7 +156,7 @@ struct Index {
   }
 
   build() {
-    Tabs({ barPosition: BarPosition.End, index: this.tabIndex }) {
+    Tabs({ barPosition: BarPosition.End, index: this.tabIdx }) {
       TabContent() {
         LibraryView({ tick: this.tick })
       }
@@ -179,7 +179,7 @@ struct Index {
     }
     .barHeight(52)
     .onChange((index: number) => {
-      this.tabIndex = index;
+      this.tabIdx = index;
       if (index === 0) {
         onSyncEvent('libraryOpen').catch(() => {
           // ignore
