@@ -1,12 +1,15 @@
 # MihonSY Harmony
 
 纯血鸿蒙（HarmonyOS NEXT / ArkTS + ArkUI）版本的 **MihonSY**。当前对应上游 MihonSY **1.4.0**，
-鸿蒙版本号 `1.4.0-harmony.2`（versionCode `1140002`，以 `upstream.lock.json` 为准，随上游同步自动更新）。
+鸿蒙版本号 `1.4.0-harmony.3`（versionCode `1140003`，以 `upstream.lock.json` 为准，随上游同步自动更新）。
+应用图标使用上游 MihonSY 原版图标（`app/src/main/ic_launcher-web.png`），包名 `eu.kanade.mihonsy.harmony`
+（与 Android 版 / 旧安装的 `eu.kanade.mihonsy` 隔离，避免真机 `9568276 install already exist` 冲突）。
 
 > **已发布**：<https://github.com/mengyvleihen/MihonSY-harmony> ·
 > **HAP 下载**：[Releases](https://github.com/mengyvleihen/MihonSY-harmony/releases)
-> 云端 CI 已实际编译通过（ArkTS + C++ NAPI 原生库），当前产出**未签名** HAP；
-> 按 [docs/publish-and-build.md](docs/publish-and-build.md) 第 2 步签名后即可安装到华为手机。
+> 云端 CI 用 **HarmonyOS 7.0（API 26）** 工具链（Command Line Tools 26.0.1.450 + JDK 21）编译，
+> 产物已校验为 `targetAPIVersion 26000000` / `bundleName eu.kanade.mihonsy.harmony` / release HAP。
+> 真机安装需要签名：按 [docs/publish-and-build.md](docs/publish-and-build.md) 第 2 步配置签名即可。
 
 本仓库目标是：在纯血鸿蒙设备上**原生**重建 MihonSY 的阅读与管理体验，并保留其对
 [keiyoushi/extensions](https://github.com/keiyoushi/extensions)（`repo/index.pb`）与
@@ -26,7 +29,7 @@
   build.yml                     单测 + 类型检查 + 云编译 HAP + 签名（可选 Secrets）+ GitHub Release
   upstream-sync.yml             每天检查上游 MihonSY → 自动 bump 版本、生成移植清单、开 issue、派发构建
 harmony/                         HarmonyOS 工程（用 DevEco Studio 打开此目录即可）
-  AppScope/app.json5             bundleName = eu.kanade.mihonsy, 1.4.0-harmony.2 (1140002)
+  AppScope/app.json5             bundleName = eu.kanade.mihonsy.harmony, 1.4.0-harmony.3 (1140003)
   entry/src/main/
     ets/entryability/            EntryAbility：初始化数据库/仓库/同步触发器
     ets/core/                    纯 TS 核心（不依赖 @kit，可在 Node 上直接单测）
@@ -107,7 +110,7 @@ hvigorw assembleHap --mode module -p product=default -p buildMode=release --no-d
 
 ### 4. 发布与上游自动同步（已上线并实测）
 
-仓库已发布在 <https://github.com/mengyvleihen/MihonSY-harmony>，当前 `1.4.0-harmony.2` 由同步工作流自动产出。
+仓库已发布在 <https://github.com/mengyvleihen/MihonSY-harmony>，当前 `1.4.0-harmony.3` 由发布构建产出。
 `Upstream sync` 每天北京时间 06:17 检查 `ruzhe85/MihonSY`，发现新版本或新提交时自动：
 更新版本号（`X.Y.Z-harmony.N`，同版本新提交则 `N+1`）→ 生成 `docs/upstream-changes.md` 新一节 →
 跑单测 → 提交 `main` → 开/更新 `upstream-sync` issue（按领域列出待移植清单）→ 派发 Build HAP 出新包。

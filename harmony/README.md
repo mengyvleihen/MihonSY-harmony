@@ -1,12 +1,12 @@
 # harmony/ — HarmonyOS NEXT 工程说明
 
-用 DevEco Studio 5.0+（API 12）打开本目录。bundleName `eu.kanade.mihonsy`，versionName `1.4.0-harmony.2`，versionCode `1140002`（均以 `upstream.lock.json` 为准，由 `tools/upstream_sync.mjs` 自动更新）。
+用 DevEco Studio 26.0.0（HarmonyOS 7.0 / API 26）打开本目录；`compatibleSdkVersion` 为 `5.0.0(12)`，`targetSdkVersion` 为 `26.0.0`，`modelVersion` 为 `26.0.0`。bundleName `eu.kanade.mihonsy.harmony`（与 Android 版 `eu.kanade.mihonsy` 隔离，避免安装冲突），versionName `1.4.0-harmony.3`，versionCode `1140003`（版本号以 `upstream.lock.json` 为准，由 `tools/upstream_sync.mjs` 自动更新）。图标为上游 MihonSY 原版图标（`tools/gen_icon.py` 由 `tools/assets/mihon_sy_icon_512.png` 生成 216×216 满幅 PNG）。
 
 ## 模块与文件
 
 ```
 AppScope/app.json5                     应用级配置与图标
-build-profile.json5 / hvigorfile.ts    工程构建配置（compatibleSdkVersion 5.0.0(12)）
+build-profile.json5 / hvigorfile.ts    工程构建配置（compatible 5.0.0(12)，target 26.0.0 / HarmonyOS 7.0）
 entry/build-profile.json5              entry 模块，externalNativeOptions 指向 cpp/CMakeLists.txt（arm64-v8a）
 entry/oh-package.json5                 本地依赖 libenhance
 entry/src/main/module.json5            EntryAbility、页面列表、INTERNET / GET_NETWORK_INFO 权限
@@ -54,7 +54,7 @@ entry/src/main/ets/
 
 ## 已知限制（首次真机编译时请留意）
 
-1. `.ets` 与 `cpp/` 已在 GitHub Actions（Command Line Tools 5.0.13.200 + API 12）上零错误编译，产出 release HAP（含 `libs/arm64-v8a/libenhance.so` 与 `ets/modules.abc`）；首次云端构建修复的 4 处问题见 `docs/publish-and-build.md` 的 FAQ。本地 DevEco 打开时如遇签名/预览差异，以云端构建日志为准。
+1. `.ets` 与 `cpp/` 已在 GitHub Actions（Command Line Tools 26.0.1.450 + API 26 / HarmonyOS 7.0）上编译，产出 release HAP（含 `libs/arm64-v8a/libenhance.so` 与 `ets/modules.abc`），并由 `tools/verify_hap.mjs` 校验包名、版本、目标 API 与页面完整性；首次云端构建修复的问题见 `docs/publish-and-build.md` 的 FAQ。本地 DevEco 打开时如遇签名/预览差异，以云端构建日志为准。
 2. `EntryAbility.onWindowStageCreate` 中数据库初始化是异步的，首屏若立即查询需要依赖 `Index.onPageShow` 重新加载（已这样处理）。
 3. 图片解码使用 `image.createImageSource(ArrayBuffer)`、`readPixelsToBuffer`、`createPixelMapSync`，需要 API 12 的 ImageKit；若 SDK 版本差异导致签名不同，按提示调整。
 4. WebDAV 密码保存在应用沙箱 Preferences 中（明文，仅本机可读）；生产使用建议改为 Asset Store Kit 或加密存储。

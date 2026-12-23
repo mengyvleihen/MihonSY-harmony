@@ -102,13 +102,15 @@
 - `node tools/upstream_sync.mjs verify`：`app.json5` / `oh-package.json5` / `core/version.ts` / `upstream.lock.json` 版本一致。
 - `cd tools/typecheck && npm ci && npm run check`：用 `@kit` 模块桩对 `services/*.ts`、`components/nav.ts` 做 `tsc` 类型检查（0 错误）。
 
-未覆盖（需真机/IDE 或云端 CI）：`services/*` 的 ArkTS-RDB/HTTP/文件实现运行时行为、全部 `.ets` 页面、`cpp/enhance.cpp` 编译与真机表现、工作流实际执行。
+未覆盖（需真机/IDE）：`services/*` 的 ArkTS-RDB/HTTP/文件实现运行时行为、全部 `.ets` 页面在 HarmonyOS 7 真机上的表现。`cpp/enhance.cpp` 编译与工作流已由云端 CI 实跑覆盖（2026-12-23，CLT 26.0.1.450）。
 
 ## 7. 构建、发布与上游同步
 
 | 能力 | 状态 | 说明 |
 | --- | --- | --- |
-| GitHub Actions 云编译 HAP | ✅（已实跑，2026-12-23） | `.github/workflows/build.yml`：单测/类型检查 → CLT 编译 → 收集产物 → 可选签名 → Release；已产出 `v1.4.0-harmony.1`、`v1.4.0-harmony.2` |
+| GitHub Actions 云编译 HAP | ✅（已实跑，2026-12-23） | `.github/workflows/build.yml`：单测/类型检查 → CLT 26.0.1.450（HarmonyOS 7.0 / API 26）+ JDK 21 编译 → `tools/verify_hap.mjs` 产物校验 → 可选签名 → Release；已产出 `v1.4.0-harmony.1/2/3`，`harmony.3` 为 `targetAPIVersion 260000026`、`bundleName eu.kanade.mihonsy.harmony`（1.80 MB，10 个页面全部编译） |
+| 应用图标 | ✅ | 使用上游 MihonSY 原版图标 `app/src/main/ic_launcher-web.png`，`tools/gen_icon.py` 生成 216×216 满幅 PNG（AppScope 与 entry 两份） |
+| 真机安装冲突修复 | ✅（配置侧） | `9568276 install already exist`：`harmony.3` 起包名改为 `eu.kanade.mihonsy.harmony`，与设备上旧 `eu.kanade.mihonsy` 共存；真机安装仍需签名 |
 | HAP 签名脚本 | 🟡（脚本就绪，未用真实 AGC 材料实跑） | `tools/sign_hap.sh` + 6 个 `HAP_SIGN_*` Secrets；`hap-sign-tool.jar sign-app`；需华为开发者账号材料 |
 | 上游版本自动跟踪 | ✅（已端到端实跑，2026-12-23） | `.github/workflows/upstream-sync.yml` + `tools/upstream_sync.mjs`；每日 06:17（北京时间）检查，自动 bump `X.Y.Z-harmony.N`；已实测自动提交 `1.4.0-harmony.2`、issue #1 与自动派发构建 |
 | 移植清单自动生成 | ✅ | `tools/upstream_map.json` 把上游改动路径映射到鸿蒙模块；输出 `docs/upstream-changes.md`、`tmp/porting_issue.md` 与 issue |

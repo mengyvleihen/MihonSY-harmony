@@ -7,10 +7,16 @@
 3. 上游 `ruzhe85/MihonSY` 每次更新后，如何**自动出包**、哪些环节需要人工移植。
 
 > 当前状态（2026-12-23）：**第 1 步已完成**，仓库已发布在
-> <https://github.com/mengyvleihen/MihonSY-harmony>；Build HAP 已实跑成功并产出
-> `v1.4.0-harmony.1` / `v1.4.0-harmony.2` 两个未签名 Release；Upstream sync 已端到端验证
-> （自动提交、issue #1、自动派发构建出新包）。**你现在只需做第 2 步（签名）** 才能把 HAP 装到手机；
-> 第 1 步保留作为复现或迁移到其它账号的参考。下面的命令以 Windows + Git Bash 为例（PowerShell 用法相同）。
+> <https://github.com/mengyvleihen/MihonSY-harmony>。`v1.4.0-harmony.3` 起：
+> - 构建工具链升级为 **HarmonyOS 7.0（API 26）**：Command Line Tools `26.0.1.450` + JDK 21，
+>   `targetSdkVersion 26.0.0` / `compatibleSdkVersion 5.0.0(12)` / `modelVersion 26.0.0`；
+> - 应用图标换回上游 MihonSY 原版图标（`app/src/main/ic_launcher-web.png` → 216×216 满幅 PNG）；
+> - bundleName 改为 `eu.kanade.mihonsy.harmony`，与设备上可能已存在的旧包 `eu.kanade.mihonsy`
+>   （Android 版经卓易通安装 / 旧鸿蒙版）隔离，解决真机 `code:9568276 error: install already exist`；
+> - CI 增加 `tools/verify_hap.mjs` 产物校验（包名、版本、API 26、全部页面已编译、大小明细）。
+>
+> Upstream sync 已端到端验证（自动提交、issue #1、自动派发构建出新包）。**第 2 步（签名）** 仍是把 HAP
+> 装到真机的必要步骤。第 1 步保留作为复现或迁移到其它账号的参考。命令以 Windows + Git Bash 为例。
 
 
 
@@ -27,9 +33,11 @@
 - **不要**勾选 Add a README / .gitignore / license（必须为空仓库，否则首次 push 会冲突）
 - 点击 **Create repository**
 
-> 应用在手机桌面的名称仍是 `MihonSY`（`EntryAbility_label`）。如果想让桌面名字也变成  
-> “MihonSY Harmony”，改 `harmony/entry/src/main/resources/base/element/string.json` 里的  
-> `EntryAbility_label` 即可，bundleName `eu.kanade.mihonsy` 不要改（改了签名 Profile 会作废）。
+> 应用在手机桌面的名称仍是 `MihonSY`（`EntryAbility_label`）。如果想让桌面名字也变成
+> “MihonSY Harmony”，改 `harmony/entry/src/main/resources/base/element/string.json` 里的
+> `EntryAbility_label` 即可。bundleName 为 `eu.kanade.mihonsy.harmony`：与 Android 版 / 旧包
+> `eu.kanade.mihonsy` 隔离，避免真机报 `9568276 install already exist`；申请 AGC 证书/Profile 时
+> 必须使用这个新包名。若之后再改 bundleName，签名 Profile 会作废，需要重新申请。
 
 ### 1.2 本地改分支名并推送
 
@@ -92,8 +100,8 @@ gh repo create MihonSY-harmony --public --source . --remote origin --push
 
 ### 方案 A：DevEco Studio 自动签名（个人自用最省事）
 
-1. 安装 **DevEco Studio 5.0+**（Windows 版，官网下载），首次启动登录华为账号。
-2. `File → Open` 选择本仓库的 `harmony/` 目录，等待同步完成。
+1. 安装 **DevEco Studio 26.0.0 Release**（配套 HarmonyOS 7.0 / API 26 SDK；Windows 版，官网下载），首次启动登录华为账号。
+2. `File → Open` 选择本仓库的 `harmony/` 目录，等待同步完成（工程 `modelVersion 26.0.0`、`targetSdkVersion 26.0.0`）。
 3. 手机开启开发者模式与 USB 调试并连接电脑：设置 → 关于本机 → 连续点击版本号 7 次 →  
    系统和更新 → 开发人员选项 → USB 调试；连接后手机弹窗选「传输文件」并允许调试。
 4. `File → Project Structure → Project → Signing Configs` → 勾选  
@@ -133,9 +141,9 @@ gh repo create MihonSY-harmony --public --source . --remote origin --push
 
 #### B2. 在 AppGallery Connect 创建应用、申请调试证书和 Profile
 
-1. 登录 [AppGallery Connect](https://developer.huawei.com/consumer/cn/service/josp/agc/index.html) →  
-   **我的项目** → 新建项目 → **添加应用**：平台选 HarmonyOS（NEXT），包名填 `eu.kanade.mihonsy`  
-   （必须与 `harmony/AppScope/app.json5` 的 `bundleName` 一致）。
+1. 登录 [AppGallery Connect](https://developer.huawei.com/consumer/cn/service/josp/agc/index.html) →
+   **我的项目** → 新建项目 → **添加应用**：平台选 HarmonyOS（NEXT），包名填 `eu.kanade.mihonsy.harmony`
+   （必须与 `harmony/AppScope/app.json5` 的 `bundleName` 一致；旧包名 `eu.kanade.mihonsy` 已弃用）。
 2. **证书、APP ID 和 Profile → 证书** → 新增：
    - 类型选 **调试证书**（个人设备自用；上架才需要发布证书）
    - 上传 B1 的 `.csr` → 提交 → 下载得到 `mihonsy.cer`
@@ -145,7 +153,7 @@ gh repo create MihonSY-harmony --public --source . --remote origin --push
    - 把 UDID 填进 AGC → 保存
 4. **Profile** → 新增：
    - 类型选 **调试 Profile**
-   - 选择应用 `eu.kanade.mihonsy`、B1 申请的调试证书、第 3 步登记的设备
+   - 选择应用 `eu.kanade.mihonsy.harmony`、B1 申请的调试证书、第 3 步登记的设备
    - 提交 → 下载得到 `mihonsy-debug.p7b`
 5. 记住：**别名**（B1 的 Alias）、**Keystore password**、**Key password**。
 
@@ -180,17 +188,21 @@ PowerShell：
 
 #### B4. 触发构建
 
-**Actions → Build HAP → Run workflow**（`release` 勾选）。完成后 Release 里会出现  
-`MihonSY-harmony-1.4.0-harmony.1-release-signed.hap`；也可以在该次运行的 Artifacts 里下载 `hap-dist`。
+**Actions → Build HAP → Run workflow**（`release` 勾选）。完成后 Release 里会出现
+`MihonSY-harmony-1.4.0-harmony.3-release-signed.hap`；也可以在该次运行的 Artifacts 里下载 `hap-dist`。
 
 安装到已登记 UDID 的设备：
 
 ```bash
-hdc install MihonSY-harmony-1.4.0-harmony.1-release-signed.hap
+hdc install -r MihonSY-harmony-1.4.0-harmony.3-release-signed.hap
 # 或
-hdc file send MihonSY-harmony-1.4.0-harmony.1-release-signed.hap data/local/tmp/app.hap
-hdc shell bm install -p data/local/tmp/app.hap
+hdc file send MihonSY-harmony-1.4.0-harmony.3-release-signed.hap data/local/tmp/app.hap
+hdc shell bm install -p data/local/tmp/app.hap -r
 ```
+
+> 换新包名后首次安装不需要卸载旧版 `eu.kanade.mihonsy`（两者可共存）；如果仍报
+> `9568276 install already exist`，说明设备上已有一个同包名 `eu.kanade.mihonsy.harmony` 的旧构建，
+> 先执行 `hdc uninstall eu.kanade.mihonsy.harmony` 或在桌面长按卸载，再安装。
 
 > - 调试 Profile 只对登记过的 UDID 有效；换手机或 Profile 过期（通常 90 天）需重新在 AGC 更新  
 >   Profile 并替换 `HAP_SIGN_P7B_B64`。
@@ -255,11 +267,11 @@ Build HAP：单测 + 类型检查 → 云编译 → （有 Secrets 则）签名 
   git diff                              # 检查生成内容后自行提交
   ```
 
-**升级构建工具链**：默认使用鸿蒙 Command Line Tools `5.0.13.200`（对应 API 12/17 时代，JDK 17），  
-由社区免登录镜像 `ErBWs/setup-ohos@v2` 提供。要换版本，在仓库  
-**Settings → Secrets and variables → Actions → Variables** 新建 `OHOS_CLT_VERSION`  
-（例如 `6.1.1.280` 或 `26.0.1.450`）；注意 `26.0.0+` 需要 JDK 21，同时把  
-`.github/workflows/build.yml` 里的 `java-version: '17'` 改成 `'21'`。
+**构建工具链**：默认使用鸿蒙 Command Line Tools `26.0.1.450`（HarmonyOS 7.0 / API 26）与 JDK 21，
+由社区免登录镜像 `ErBWs/setup-ohos@v2` 提供。要换版本，在仓库
+**Settings → Secrets and variables → Actions → Variables** 新建 `OHOS_CLT_VERSION`
+（例如 `26.0.0.821`、`6.1.1.280`）；`26.0.0+` 必须使用 JDK 21（工作流已配置）。每次构建都会运行
+`tools/verify_hap.mjs`，若 HAP 的 `targetAPIVersion` 低于 API 26 或缺少关键条目/页面会直接失败。
 
 **上游改了构建/SDK 要求**（如 `compatibleSdkVersion` 提升）：同步 issue 的「应用外壳 / 导航 / 构建配置」  
 会提示，需要手动改 `harmony/build-profile.json5` 的 `compatibleSdkVersion` / `targetSdkVersion`。
@@ -278,7 +290,7 @@ Build HAP：单测 + 类型检查 → 云编译 → （有 Secrets 则）签名 
 
 1. 从华为开发者联盟下载 **Command Line Tools for HarmonyOS**（Windows x64）并解压；或从社区镜像
    <https://github.com/ErBWs/ohos-sdk/releases> 下载 `ohos-sdk-windows-amd64.zip.aa/.ab` 拼接解压。
-2. 把 `<解压目录>/command-line-tools/bin` 加入 PATH；安装 JDK 17（CLT 5.x）或 JDK 21（CLT 26.x）。
+2. 把 `<解压目录>/command-line-tools/bin` 加入 PATH；安装 **JDK 21**（CLT 26.x 必需）。
 3. 执行：
 
    ```bash
@@ -301,7 +313,7 @@ Build HAP：单测 + 类型检查 → 云编译 → （有 Secrets 则）签名 
 - [ ] `cd tools/typecheck && npm ci && npm run check` 无错误
 - [ ] `harmony/build-profile.json5` 没有被 DevEco 写入本机签名配置（`git diff` 应为空）
 - [ ] 没有把 `.p12/.cer/.p7b`、口令、`local.properties`、`oh_modules` 提交进仓库
-- [ ] 若改了 `bundleName`：必须重新申请证书与 Profile（Profile 绑定包名）
+- [ ] bundleName 为 `eu.kanade.mihonsy.harmony`；若改了 `bundleName`：必须重新申请证书与 Profile（Profile 绑定包名）
 - [ ] 版本号只增不减：`versionCode` 由脚本按 `1_000_000 + major*100_000 + minor*10_000 + patch*100 + revision` 生成
 
 ## FAQ / 排错
@@ -309,13 +321,16 @@ Build HAP：单测 + 类型检查 → 云编译 → （有 Secrets 则）签名 
 | 现象 | 原因与处理 |
 | --- | --- |
 | Actions 里 `Build HAP` 找不到或没有触发 | 确认工作流在 `main` 分支、仓库 Actions 已启用；`docs/**` 等纯文档改动被 `paths-ignore` 忽略，属正常 |
-| `ErBWs/setup-ohos` 下载失败 / 校验失败 | 社区镜像偶发网络问题，重跑该 job；或在仓库 Variables 换一个 `OHOS_CLT_VERSION` |
-| 编译报 SDK 版本不匹配 | 工程 `compatibleSdkVersion` 是 `5.0.0(12)`；默认 CLT `5.0.13.200` 已匹配。若升级了 CLT 仍报错，检查 `harmony/build-profile.json5` 与 JDK 版本（26.x 需 JDK 21） |
+| `ErBWs/setup-ohos` 下载失败 / 校验失败 | 社区镜像偶发网络问题，重跑该 job；或在仓库 Variables 换一个 `OHOS_CLT_VERSION`（默认 `26.0.1.450`） |
+| 编译报 SDK 版本不匹配 / `00303313` | 工程 `targetSdkVersion 26.0.0`、`modelVersion 26.0.0` 需要 CLT `26.x` + JDK 21。确认工作流使用 `OHOS_CLT_VERSION=26.0.1.450` 且 `java-version: '21'`；在 DevEco 中需 26.0.0 Release |
+| 真机安装报 `9568276 install already exist` | 设备上已存在同包名应用（旧 `eu.kanade.mihonsy`，常见于卓易通里的 Android 版）。`1.4.0-harmony.3` 起已改用独立包名 `eu.kanade.mihonsy.harmony` 可共存；若仍报错，卸载设备上同包名的旧构建：`hdc uninstall eu.kanade.mihonsy.harmony` |
+| 真机安装报 `9568320 no signature file` / `9568332 sign info inconsistent` | 装的是 `-unsigned.hap`。用 DevEco 26 自动签名构建，或配置签名 Secrets 后下载 `-signed.hap` |
+| 觉得 HAP 体积比 Android APK 小很多 | 正常：纯 ArkTS 原生移植约 1.3 万行，HAP 仅含编译后的 `ets/modules.abc`、`libenhance.so`、NDK `libc++_shared.so` 与资源（约 2 MB）；上游 78 MB APK 里是 Android 运行时/Compose/Kotlin/各 ABI 库。CI 日志会打印 HAP 内每个条目的大小明细 |
 | 编译 OOM / 卡在打包 | 工作流已设 `NODE_OPTIONS=--max-old-space-size=10240`；仍失败可去掉 `--no-incremental` 或换自托管 runner |
 | `未找到 HAP 产物` | 日志上方有真实编译错误；本地 DevEco 打开 `harmony/` 复现最快 |
 | `sign_hap: 缺少环境变量` | 检查 6 个 Secret 名称拼写；`HAP_SIGN_ALIAS` 也必须是 Secret 名 |
 | 签名报 `keystore password was incorrect` | base64 粘贴时带入换行/空格，或口令对应错了 `.p12`；重新生成 `base64 -w0` 内容 |
-| 签名报证书/Profile 不匹配 | `.cer`、`.p7b`、`.p12`、别名必须是同一套；Profile 的应用包名必须是 `eu.kanade.mihonsy` |
+| 签名报证书/Profile 不匹配 | `.cer`、`.p7b`、`.p12`、别名必须是同一套；Profile 的应用包名必须是 `eu.kanade.mihonsy.harmony` |
 | `install sign info inconsistent` (9568332) | 装的是未签名 HAP，或下载错了文件；改用 `-signed.hap` |
 | `signature verification failed due to not trusted app source` | 用发布 Profile 签的包不能 `hdc install`；改用调试证书 + 调试 Profile |
 | 改了 `bundleName` 后全部签名失效 | Profile 与包名绑定，必须回 AGC 重新创建 Profile/证书 |
@@ -327,4 +342,5 @@ Build HAP：单测 + 类型检查 → 云编译 → （有 Secrets 则）签名 
 | `Type 'number' is not assignable to type 'string'`（`NetImage` 的 `imgWidth/imgHeight`） | 组件属性用 `Length`（`string \| number`）而不是 `string`；已修复 |
 | `Property 'tabIndex' in type 'Index' is not assignable to the same property in base type 'CustomComponent'` | 自定义状态变量别用内置组件属性名（`tabIndex`/`width`/`height` 等），改名如 `tabIdx`；已修复 |
 | 上游同版本新提交时 `apply` 报 `oh-package.json5 中没有找到 version 字段` | 版本号替换改为“先按输入文本判断字段存在、再替换”，同值替换视为无操作；已修复并补单测 |
-| 想要桌面名称显示 “MihonSY Harmony” | 改 `harmony/entry/src/main/resources/base/element/string.json` 的 `EntryAbility_label`，不要改 `bundleName` |
+| 想要桌面名称显示 “MihonSY Harmony” | 改 `harmony/entry/src/main/resources/base/element/string.json` 的 `EntryAbility_label`，不要随意改 `bundleName` |
+| 需要重新生成图标 | 确认 `tools/assets/mihon_sy_icon_512.png` 是上游 `app/src/main/ic_launcher-web.png`，运行 `python tools/gen_icon.py`（Pillow），会生成 216×216 满幅 PNG 到 AppScope 与 entry 的 `media/` |
