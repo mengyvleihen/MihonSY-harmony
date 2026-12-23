@@ -6,6 +6,6 @@
   "author": "MihonSY Harmony port contributors",
   "license": "Apache-2.0",
   "dependencies": {
-    "libenhance": "file:./src/main/cpp/types/libenhance"
+    "libenhance.so": "file:./src/main/cpp/types/libenhance"
   }
 }

@@ -102,7 +102,7 @@ declare module '@kit.ArkUI' {
   export const window: any;
 }
 
-declare module 'libenhance' {
+declare module 'libenhance.so' {
   export function resample(
     src: ArrayBuffer,
     srcWidth: number,

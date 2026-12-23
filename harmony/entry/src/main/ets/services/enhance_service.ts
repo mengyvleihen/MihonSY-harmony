@@ -3,7 +3,7 @@
  * (core/enhance_policy) and runs the native resampler / denoiser from libenhance.
  */
 import { image } from '@kit.ImageKit';
-import { resample, denoise, areaDownscale } from 'libenhance';
+import { resample, denoise, areaDownscale } from 'libenhance.so';
 import {
   EnhanceInput,
   EnhancePlan,
