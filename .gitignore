@@ -21,3 +21,6 @@ oh_modules/
 *.hap
 *.har
 *.hsp
+
+# workspace metadata
+/.workbuddy/
