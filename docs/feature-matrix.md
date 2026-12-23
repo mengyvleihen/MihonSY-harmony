@@ -6,15 +6,15 @@
 
 | 功能 | 状态 | 说明 |
 | --- | --- | --- |
-| keiyoushi `repo/index.pb`（gzip + protobuf） | ✅ | 纯 TS INFLATE + protobuf reader；真实索引 fixture 断言 1743 个扩展、包装消息 `101 → {1: repeated Extension}`、source id 64 位转十进制、nsfw 1/2/3 |
-| copymanga-copy20 `repo/index.min.json` | ✅ | 经典 JSON 数组，5 个扩展（copymanga / vomicmh / baozimanhuaplus / manwayuplus / hipmh），相对 `apk` 解析为 raw URL |
+| `repo/index.pb`（gzip + protobuf）索引解析 | ✅ | 纯 TS INFLATE + protobuf reader；真实索引 fixture 断言 1743 个扩展、包装消息 `101 → {1: repeated Extension}`、source id 64 位转十进制、nsfw 1/2/3。**应用不内置任何仓库**，由用户自行添加地址 |
+| `repo/index.min.json` 索引解析 | ✅ | 经典 JSON 数组，5 个扩展（copymanga / vomicmh / baozimanhuaplus / manwayuplus / hipmh），相对 `apk` 解析为 raw URL |
 | 仓库刷新、索引缓存（增量单行存储） | ✅ | `repo_service.refreshRepo` / `loadRepoIndex`，`extension_index_cache` 表 |
 | 语言 / 内容分级过滤 | ✅ | `extensionAllowed` + `queryExtensions`；UI 语言循环、内容分级 1/2/3 |
 | 扩展安装 / 卸载 | ✅ | 下载 APK 到 `filesDir/extensions/<pkg>-<version>.apk`，登记 `extension` 表与 `sourcesJson` |
 | 扩展更新检测 | 🟡 | 列表对比已安装 code/version 与仓库最新版本；无一键批量更新队列 |
-| 自定义仓库添加 | 🟡 | `db.upsertRepo` / `repo_service.refreshRepo` 已支持任意 index.pb / index.min.json，UI 暂未提供添加入口（内置两条仓库已自动登记） |
+| 自定义仓库添加 / 移除 | ✅ | 「扩展与仓库」页：输入 URL（无协议自动补 `https://`，去末尾 `/`）与可选名称 → `addRepo` 规范化、upsert、刷新，失败回滚；每行显示扩展数，可单独刷新或移除；旧版预置行由 `deleteAutoSeededRepos` 清理。**应用不再预置、推荐任何仓库** |
 | Android APK 扩展直接运行 | ❌ | 纯血鸿蒙无 ART/Dalvik；APK 仅归档并登记来源。替代路径：原生移植 + MHSR 规则 + 预留 JVM 宿主（见 `extension-compat.md`） |
-| 拷贝漫画（copymanga-copy20 1.6.90 原生移植） | ✅ | 热门 / 最新（update、new_books 两种）/ 搜索 / 排行 / 收藏 / 详情 / 分组章节分页（100/页）/ 图片分辨率替换 / `chapter2` 重写 / HotManga 线路 / 5 类筛选器；有单测 |
+| 拷贝漫画（内置原生来源，ArkTS 完整移植） | ✅ | 热门 / 最新（update、new_books 两种）/ 搜索 / 排行 / 收藏 / 详情 / 分组章节分页（100/页）/ 图片分辨率替换 / `chapter2` 重写 / HotManga 线路 / 5 类筛选器；有单测 |
 | MHSR 规则运行时 | ✅ | `core/rule_engine.ts`：CSS/JSON/regex/const 表达式、变换管道、列表/详情/章节/页面映射、请求规划与校验；有单测（规则包模板见 `mhsr-rules.md`） |
 | 规则包示例库 | ❌ | 只提供格式与模板；未批量编写各站点的规则包 |
 
@@ -23,14 +23,22 @@
 | 功能 | 状态 | 说明 |
 | --- | --- | --- |
 | 书架网格、分类筛选、筛选器（全部/未读/已读完/已开始）、排序（最近阅读/标题/加入时间/最近更新） | ✅ | `LibraryView` + `db.listLibrary` |
-| 分类管理（新建/重命名/排序/拖拽） | 🟡 | 分类表与同步并集、按名建类已有；无分类管理界面 |
+| 底部 6 页签 | ✅ | 书架 / 更新 / 历史 / 书签 / 浏览 / 更多，对应 MihonSY 完整版底部 6 项；「更多」聚合下载队列、分类、统计、数据与同步、批量导入、扩展与仓库、阅读与增强、设置、关于、帮助 |
+| 浮动胶囊 Dock | ✅ | 半透明磨砂胶囊（`backdropBlur(28)` + 圆角 30 + 阴影），悬浮在内容之上，`.animation` 280ms 平滑位移；各主列表底部预留 104vp 避让 |
+| 智感握姿（系统独有） | ✅ | `grip_service`：`motion.on('holdingHandChanged')`，左手 → Dock 靠左，右手 → 靠右，双手/未握持 → 居中；`DETECT_GESTURE` / `ACTIVITY_MOTION` 权限按需申请；不支持（801）自动降级；「更多」与设置页均有开关 |
+| 类 `@kit` 与 `canIUse` 真机行为 | 🟡 | 需真机验证握姿回调与权限弹窗；CI 仅覆盖编译与类型 |
+| 分类管理（新建/重命名/删除） | ✅ | `CategoriesPage`：列出 `db.listCategoryRows`，新建、重命名、删除；漫画详情页可点选分类（含「未分类」）；拖拽排序未实现 |
 | 漫画详情与章节列表 | ✅ | 封面、作者、状态、简介、章节已读/进度/书签/离线标记 |
 | 章节操作 | ✅ | 长按：标已读/未读、章节书签、离线下载/删除 |
 | 全部已读 / 全部未读 | ✅ | `db.markChaptersRead` |
 | 书库批量更新 | ✅ | 更新页逐个刷新并统计新增章节 |
 | 历史记录 | ✅ | 显示「已读 X / Y · Z%」与相对时间，单条移除、清空（写墓碑同步标记） |
 | 书签页签 | ✅ | 书架内「书签(n)」切换；页码书签可跳转、删除；设置里可关闭页签 |
-| 离线下载 | ✅ | 章节级下载到 `filesDir/downloads`，阅读时优先离线文件；无下载队列管理页 |
+| 离线下载 | ✅ | 章节级下载到沙箱 `filesDir/downloads`（离线阅读优先），完成后导出到系统下载目录 `Download/<包名>/comics/<作品>/<章节>/001.jpg…`；支持暂停/继续/清除已完成 / 单章删除 |
+| 下载队列管理页 | ✅ | `DownloadsPage`：800ms 刷新队列状态（排队/下载中/已完成/失败）、暂停/继续、清除已完成、已下载章节列表可重新导出或删除；`core/download_queue.ts` 有单测 |
+| 下载到系统「下载」文件夹 | ✅ | `public_storage`：`DocumentViewPicker.save(DOWNLOAD)` 免界面取得 `Download/<包名>/` 持久 URI → `fileUri` 转路径写入；路径缓存并持久化，设置页可「重新授权目录 / 测试写入」 |
+| 无痕模式 / 仅限已下载内容 | ✅ | 无痕：`saveProgress` 不写历史；仅限已下载：书架只显示有离线章节的漫画；均在「更多」开关 |
+| 批量导入（JSON） | ✅ | `BatchImportPage`：`DocumentViewPicker.select` 选 JSON → `readBackupFromUri` → 与恢复同一套合并逻辑 |
 | 本地漫画（CBZ/文件夹） | ❌ | 未实现 |
 | 从 Android 客户端迁移本地数据 | ❌ | 可通过 WebDAV 同步（JSON 格式）或 JSON 备份迁移；`*.tachibk` 不支持 |
 
@@ -73,8 +81,11 @@
 
 | 功能 | 状态 | 说明 |
 | --- | --- | --- |
-| JSON 备份 / 恢复 | ✅ | `backup_service`：书架、章节状态、历史、书签、设置；沙箱 `files/backups` |
-| 书架 CSV 导出 | ✅ | RFC 4180 转义 |
+| JSON 备份 / 恢复 | ✅ | `backup_service`：书架、章节状态、历史、书签、设置；同时写沙箱 `files/backups` 与系统下载目录 `Download/<包名>/config/`，结果提示两者路径 |
+| 书架 CSV 导出 | ✅ | RFC 4180 转义；同时写系统下载目录 `config/` |
+| 「更多」页 | ✅ | 开关（仅限已下载内容 / 无痕模式 / 智感握姿）、立即同步、下载队列/分类/统计/数据与同步/批量导入/扩展与仓库/阅读与增强/设置/关于/帮助入口 |
+| 关于 / 帮助页 | ✅ | 功能概览、Apache-2.0、免责声明（不预置仓库、用户自选、智感握姿说明）；FAQ 8 条 |
+| 阅读统计页 | ✅ | 书架/已读/下载/存储占用统计（`db.getStats` + 沙箱离线字节） |
 | `.tachibk` 导入导出 | ❌ | 解析时给出明确提示 |
 | 图像增强 / 条漫设置页 | ✅ | 模式、倍率、降噪、角标、点击距离、动画时长、比例判定、预载页/屏、下一话预载、原始分辨率 |
 | 内容分级、书签页签开关 | ✅ | 设置页 |
@@ -86,9 +97,11 @@
 
 ## 6. 测试覆盖
 
-`node tools/run_tests.mjs` → 8 个测试文件全部通过：
+`node tools/run_tests.mjs` → 10 个测试文件全部通过：
 
-- `extension_index.test.ts`：真实 keiyoushi `index.pb`（1743 扩展）与 copymanga `index.min.json`（5 扩展）
+- `extension_index.test.ts`：真实 `index.pb`（1743 扩展）与 `index.min.json`（5 扩展）、仓库 URL 规范化与名称提取
+- `download_naming.test.ts`：文件名清洗、图片魔数探测（jpg/png/gif/webp/bmp）、`001.jpg` 页码命名、导出目录规则
+- `download_queue.test.ts`：队列状态机（入队去重/已完成重排、暂停/继续、运行中复位、快照序列化）
 - `html_dom.test.ts`：容错 HTML 解析、实体解码、CSS 选择器子集与属性操作符
 - `rule_engine.test.ts`：表达式、模板、列表/详情/章节/页面映射、规则包校验
 - `enhance_policy.test.ts`：增强策略、上限、降噪参数、条漫判定/粘性/复审、点击滚动、预载
@@ -108,7 +121,7 @@
 
 | 能力 | 状态 | 说明 |
 | --- | --- | --- |
-| GitHub Actions 云编译 HAP | ✅（已实跑，2026-12-23） | `.github/workflows/build.yml`：单测/类型检查 → CLT 26.0.1.450（HarmonyOS 7.0 / API 26）+ JDK 21 编译 → `tools/verify_hap.mjs` 产物校验 → 可选签名 → Release；已产出 `v1.4.0-harmony.1/2/3`，`harmony.3` 为 `targetAPIVersion 260000026`、`bundleName eu.kanade.mihonsy.harmony`（1.80 MB，10 个页面全部编译） |
+| GitHub Actions 云编译 HAP | ✅（已实跑，2026-12-23） | `.github/workflows/build.yml`：单测/类型检查 → CLT 26.0.1.450（HarmonyOS 7.0 / API 26）+ JDK 21 编译 → `tools/verify_hap.mjs` 产物校验 → 可选签名 → Release；已产出 `v1.4.0-harmony.1/2/3/4`，`harmony.4` 为 `targetAPIVersion 26000000`、`bundleName eu.kanade.mihonsy.harmony`、16 个页面全部编译 |
 | 应用图标 | ✅ | 使用上游 MihonSY 原版图标 `app/src/main/ic_launcher-web.png`，`tools/gen_icon.py` 生成 216×216 满幅 PNG（AppScope 与 entry 两份） |
 | 真机安装冲突修复 | ✅（配置侧） | `9568276 install already exist`：`harmony.3` 起包名改为 `eu.kanade.mihonsy.harmony`，与设备上旧 `eu.kanade.mihonsy` 共存；真机安装仍需签名 |
 | HAP 签名脚本 | 🟡（脚本就绪，未用真实 AGC 材料实跑） | `tools/sign_hap.sh` + 6 个 `HAP_SIGN_*` Secrets；`hap-sign-tool.jar sign-app`；需华为开发者账号材料 |
