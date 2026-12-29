@@ -2,6 +2,7 @@
 import { promptAction } from '@kit.ArkUI';
 import * as db from '../services/db';
 import { NetImage } from './NetImage';
+import { ListDataSource } from './ListDataSource';
 import { pushReader } from './nav';
 import { PageBookmark } from '../core/models';
 import { formatDate } from '../core/text_utils';
@@ -10,7 +11,8 @@ import { formatDate } from '../core/text_utils';
 export struct BookmarksView {
   @Prop @Watch('onTick') tick: number = 0;
   @State innerTab: number = 0;
-  @State chapters: db.BookmarkedChapterRow[] = [];
+  @State chapterCount: number = 0;
+  private chapters: ListDataSource<db.BookmarkedChapterRow> = new ListDataSource<db.BookmarkedChapterRow>();
   @State pages: PageBookmark[] = [];
   @State loading: boolean = false;
 
@@ -25,10 +27,12 @@ export struct BookmarksView {
   async reload(): Promise<void> {
     this.loading = true;
     try {
-      this.chapters = await db.listBookmarkedChapters();
+      this.chapters.replaceAll(await db.listBookmarkedChapters());
+      this.chapterCount = this.chapters.totalCount();
       this.pages = await db.listBookmarks(false);
     } catch (e) {
-      this.chapters = [];
+      this.chapters.replaceAll([]);
+      this.chapterCount = 0;
       this.pages = [];
     }
     this.loading = false;
@@ -65,7 +69,7 @@ export struct BookmarksView {
       Row() {
         Text('书签').fontSize(22).fontWeight(FontWeight.Bold).fontColor('#1A1A1A')
         Blank()
-        Text(this.loading ? '加载中…' : String(this.chapters.length) + ' 章节 · ' + String(this.pages.length) + ' 页面')
+        Text(this.loading ? '加载中…' : String(this.chapterCount) + ' 章节 · ' + String(this.pages.length) + ' 页面')
           .fontSize(12)
           .fontColor('#888888')
       }
@@ -73,7 +77,7 @@ export struct BookmarksView {
       .padding({ left: 16, right: 16, top: 8, bottom: 8 })
 
       Row() {
-        Text('章节书签 (' + String(this.chapters.length) + ')')
+        Text('章节书签 (' + String(this.chapterCount) + ')')
           .fontSize(13)
           .fontColor(this.innerTab === 0 ? '#FFFFFF' : '#555555')
           .padding({ left: 12, right: 12, top: 5, bottom: 5 })
@@ -103,7 +107,7 @@ export struct BookmarksView {
   @Builder
   chapterList() {
     List() {
-      ForEach(this.chapters, (b: db.BookmarkedChapterRow) => {
+      LazyForEach(this.chapters, (b: db.BookmarkedChapterRow) => {
         ListItem() {
           Row() {
             NetImage({ url: b.thumbnailUrl, imgWidth: 44, imgHeight: 60, imgRadius: 6 })
@@ -144,7 +148,7 @@ export struct BookmarksView {
           })
         }
       }, (b: db.BookmarkedChapterRow) => String(b.chapterId) + b.chapterName)
-      if (this.chapters.length === 0 && !this.loading) {
+      if (this.chapterCount === 0 && !this.loading) {
         ListItem() {
           Column() {
             Text('还没有章节书签').fontSize(15).fontColor('#888888')

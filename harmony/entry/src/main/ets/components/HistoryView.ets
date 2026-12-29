@@ -3,6 +3,7 @@ import { promptAction } from '@kit.ArkUI';
 import * as db from '../services/db';
 import { markHistoryCleared, onSyncEvent } from '../services/sync_service';
 import { NetImage } from './NetImage';
+import { ListDataSource } from './ListDataSource';
 import { pushReader } from './nav';
 import { formatProgress, formatRelativeTime } from '../core/text_utils';
 
@@ -20,7 +21,8 @@ interface HistoryItemView {
 @Component
 export struct HistoryView {
   @Prop @Watch('onTick') tick: number = 0;
-  @State items: HistoryItemView[] = [];
+  @State itemCount: number = 0;
+  private items: ListDataSource<HistoryItemView> = new ListDataSource<HistoryItemView>();
   @State loading: boolean = false;
   @State message: string = '';
 
@@ -52,7 +54,8 @@ export struct HistoryView {
           progressText: pct === '' ? '尚未记录页数' : '已读 ' + pct,
         });
       }
-      this.items = list;
+      this.items.replaceAll(list);
+      this.itemCount = list.length;
       this.message = '';
     } catch (e) {
       this.message = '历史加载失败：' + (e as Error).message;
@@ -95,7 +98,7 @@ export struct HistoryView {
         Text(this.message).fontSize(12).fontColor('#E5484D').padding({ left: 16, bottom: 6 })
       }
 
-      if (this.items.length === 0 && !this.loading) {
+      if (this.itemCount === 0 && !this.loading) {
         Column() {
           Text('暂无阅读历史').fontSize(15).fontColor('#888888')
         }
@@ -104,7 +107,7 @@ export struct HistoryView {
         .justifyContent(FlexAlign.Center)
       } else {
         List() {
-          ForEach(this.items, (h: HistoryItemView) => {
+          LazyForEach(this.items, (h: HistoryItemView) => {
             ListItem() {
               Row() {
                 NetImage({ url: h.thumbnailUrl, imgWidth: 48, imgHeight: 64, imgRadius: 6 })
