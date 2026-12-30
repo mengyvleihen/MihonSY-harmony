@@ -4,6 +4,56 @@
 > 或新提交时生成一节。**版本号由脚本自动更新并自动出 HAP；表中列出的“待核对/待移植”模块
 > 仍需人工确认并按需移植到 ArkTS**，完成后可在对应条目前打勾。
 
+## 1.4.0-harmony.7（上游 v1.4.0 / code 13）
+
+- 同步时间：2026-12-30T02:46:27.490Z
+- 上游提交：`82fb1f29a0` → `de14d9dce6`
+- 鸿蒙版本：`1.4.0-harmony.7`（versionCode 1140007）
+
+### 上游更新日志摘录
+
+## v1.4.0 (MihonSY)
+
+### 新增
+
+- **图像亮度 / 对比度 / 伽马调节**：阅读器滤镜新增亮度、对比度、伽马与自定义屏幕亮度调节。
+- **QNN 功耗档**：NPU 图像增强新增 QNN 功耗模式（性能 / 平衡）。
+
+### 优化
+
+- **ZIP 中央目录索引**：CBZ / ZIP 章节建立中央目录索引，打开与跳页定位更快。
+- **备份互通**：补全备份 protobuf 默认值字段，SY 与 Mihon 互刷恢复不再丢设置。
+- **页面预览缓存**：改用稳定缓存 key，E-Hentai / nhentai 缩略图不再因临时链接频繁失效或互相覆盖。
+
+### 修复
+
+- **双页拆分跨章节错位**：Pager 插入页按章节归属，不再串章错页。
+- **条漫关闭后延迟点击崩溃**：残留的单击回调不再触发布局。
+- **scanlator 过滤找不到章节**：当前章节被扫描组过滤时自动回退，不再崩溃。
+- **页码滑块抖动**：页码位数变化时滑块位置不再跳动。
+- **MangaDex 登录**：登录与登出请求带上改写后的 User-Agent。
+- **网络日志脱敏**：调试日志中的 Authorization / Auth 请求头自动打码。
+- **同名源下载目录归属**：占位源与已安装源同名时，已下载章节不再被误判为未下载或重复下载。
+
+### 变更文件与待核对模块
+
+| 移植领域 | 上游改动文件数 | 鸿蒙对应模块 | 状态 |
+| --- | --- | --- | --- |
+| 图像增强 / 条漫 / 阅读器 | 1 | `ets/core/enhance_policy.ts`<br>`ets/core/models.ts`<br>`ets/services/enhance_service.ts`<br>`ets/pages/ReaderPage.ets`<br>`ets/pages/EnhancementPage.ets`<br>`cpp/enhance.cpp` | [ ] 待核对/移植 |
+| 其他（未映射，需人工判断） | 1 | — | [ ] 待核对/移植 |
+
+<details><summary>上游改动文件明细</summary>
+
+**图像增强 / 条漫 / 阅读器**
+
+- `app/src/main/java/eu/kanade/presentation/reader/settings/ImageEnhancementSection.kt` (修改, +82 -10)
+
+**其他（未映射，需人工判断）**
+
+- `app/src/main/java/eu/kanade/tachiyomi/util/waifu2x/Waifu2x.kt` (修改, +23 -0)
+
+</details>
+
 ## 1.4.0-harmony.6（上游 v1.4.0 / code 13）
 
 - 同步时间：2026-12-29T04:14:39.710Z

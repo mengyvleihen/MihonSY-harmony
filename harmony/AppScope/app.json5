@@ -2,8 +2,8 @@
   "app": {
     "bundleName": "eu.kanade.mihonsy.harmony",
     "vendor": "mihonsy",
-    "versionCode": 1140006,
-    "versionName": "1.4.0-harmony.6",
+    "versionCode": 1140007,
+    "versionName": "1.4.0-harmony.7",
     "icon": "$media:app_icon",
     "label": "$string:app_name"
   }

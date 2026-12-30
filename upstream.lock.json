@@ -4,12 +4,12 @@
     "branch": "master",
     "versionName": "1.4.0",
     "versionCode": 13,
-    "commit": "82fb1f29a0c554fd93a7552bcae0af30a75f9c28",
-    "syncedAt": "2026-12-29T04:14:39.710Z"
+    "commit": "de14d9dce62f3d45d80dbd0038906348d642f345",
+    "syncedAt": "2026-12-30T02:46:27.490Z"
   },
   "harmony": {
-    "versionName": "1.4.0-harmony.6",
-    "versionCode": 1140006,
-    "revision": 6
+    "versionName": "1.4.0-harmony.7",
+    "versionCode": 1140007,
+    "revision": 7
   }
 }
