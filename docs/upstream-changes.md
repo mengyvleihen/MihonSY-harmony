@@ -4,6 +4,46 @@
 > 或新提交时生成一节。**版本号由脚本自动更新并自动出 HAP；表中列出的“待核对/待移植”模块
 > 仍需人工确认并按需移植到 ArkTS**，完成后可在对应条目前打勾。
 
+## 1.5.0-harmony.1（上游 v1.5.0 / code 14）
+
+- 同步时间：2027-01-01T02:50:14.865Z
+- 上游提交：`de14d9dce6` → `068412391f`
+- 鸿蒙版本：`1.5.0-harmony.1`（versionCode 1150001）
+
+### 上游更新日志摘录
+
+## v1.5.0 (MihonSY)
+
+### 新增
+- **MTK图像增强**：现在联发科可以使用NPU超分，感谢Github@AngusHong的测试反馈 [**模型包**](https://github.com/ruzhe85/Komiho/releases/download/qnn-model/komiho-model-mediatek.apk) [**支持机型说明**](https://github.com/ruzhe85/Komiho/releases#release-qnn-model)
+- **归档目录跳转**：多目录 CBZ / ZIP 章节在章节弹窗中新增「文件夹 / 章节」标签，可直接按目录跳页。
+
+### 优化
+- **高通NPU增强**：新增支持高通骁龙8EE6/8E6 [[V85模型包]](https://github.com/ruzhe85/Komiho/releases/download/qnn-model/komiho-model-v85.apk)
+- **阅读器状态栏**：原「显示页码」升级为「显示状态栏」，可自选页码 / 电量 / 时间、显示顺序与位置（左下 / 居中 / 右下）。
+
+### 修复
+- **跨页自动放大误判**：跨页宽高比区间收紧为 1.4~1.55，16:9 / 16:10 单页横图不再被误放大裁切。
+- **上游同步修复**：同步 mihon / SY 的追踪、备份、下载与扩展安装修复，加固页预览兼容，并补充 CBZ 创建失败提示。
+  
+### SP
+- **Windows实时超分漫画阅读软件**：[NeeView+](https://github.com/ruzhe85/NeeView-Plus/releases)已经发布，4K屏看漫画不烧心
+
+### 变更文件与待核对模块
+
+| 移植领域 | 上游改动文件数 | 鸿蒙对应模块 | 状态 |
+| --- | --- | --- | --- |
+| 应用外壳 / 导航 / 构建配置 | 1 | `ets/entryability/EntryAbility.ets`<br>`ets/pages/Index.ets`<br>`ets/components/nav.ts`<br>`module.json5`<br>`harmony/build-profile.json5` | [ ] 待核对/移植 |
+| 文档/资源/CI（无需移植） | 5 | — | 自动忽略 |
+
+<details><summary>上游改动文件明细</summary>
+
+**应用外壳 / 导航 / 构建配置**
+
+- `app/build.gradle.kts` (修改, +2 -2)
+
+</details>
+
 ## 1.4.0-harmony.7（上游 v1.4.0 / code 13）
 
 - 同步时间：2026-12-30T02:46:27.490Z

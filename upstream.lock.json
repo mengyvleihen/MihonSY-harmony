@@ -2,14 +2,14 @@
   "upstream": {
     "repo": "ruzhe85/MihonSY",
     "branch": "master",
-    "versionName": "1.4.0",
-    "versionCode": 13,
-    "commit": "de14d9dce62f3d45d80dbd0038906348d642f345",
-    "syncedAt": "2026-12-30T02:46:27.490Z"
+    "versionName": "1.5.0",
+    "versionCode": 14,
+    "commit": "068412391fa9995136d7798630a03b255929ce0a",
+    "syncedAt": "2027-01-01T02:50:14.865Z"
   },
   "harmony": {
-    "versionName": "1.4.0-harmony.7",
-    "versionCode": 1140007,
-    "revision": 7
+    "versionName": "1.5.0-harmony.1",
+    "versionCode": 1150001,
+    "revision": 1
   }
 }
